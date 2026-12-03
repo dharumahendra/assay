@@ -4,6 +4,7 @@ import { DEFAULT_COMPILER_MODEL, liveProviderKind, makeProvider } from "@juri/ju
 import { DataModeSchema } from "@juri/shared";
 import { openDb, REPO_ROOT } from "@juri/workers/src/db/index.js";
 import { loadSnapshot, pendingSnapshot } from "@juri/workers/src/pipeline.js";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createApp } from "./app.js";
 import { rpcContractReader } from "./contract.js";
@@ -23,6 +24,15 @@ if (pending) {
   console.log(`loaded snapshot ${r.file} (${r.trust.agents} agents, ${r.metrics.length} metrics)`);
 }
 
+/** EVM_CHAIN_ID (default Sepolia) → contracts/evm/deployments/<id>.json, shown in skill.md when present. */
+function evmDeployment() {
+  const id = Number(process.env.EVM_CHAIN_ID || 11155111);
+  const f = resolve(REPO_ROOT, "contracts/evm/deployments", `${id}.json`);
+  if (!existsSync(f)) return null;
+  const d = JSON.parse(readFileSync(f, "utf8")) as { assay: string; kernel: string; feeToken: string; hook?: string };
+  return { chainId: id, ...d, explorer: process.env.EVM_EXPLORER || "https://sepolia.etherscan.io" };
+}
+
 const app = createApp({
   db,
   mode,
@@ -34,6 +44,7 @@ const app = createApp({
   // Spec Compiler: NEAR AI Cloud when NEARAI_API_KEY is set, else FALLBACK_LLM_*, else 503 no_llm.
   // Railway/Fly put one proxy in front: TRUST_PROXY=1. Unset locally so X-Forwarded-For can't dodge rate limits.
   trustProxy: Number(process.env.TRUST_PROXY ?? 0) || 0,
+  evm: evmDeployment(),
   compiler: () => (liveProviderKind() ? makeProvider(process.env.COMPILER_MODEL || DEFAULT_COMPILER_MODEL) : null),
 });
 

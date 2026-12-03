@@ -1,7 +1,7 @@
 import { TRUST_BANDS } from "@juri/shared";
 
 /** `GET /skill.md` (FR-H2, 05 §9): how another agent screens bids and runs a Protected Job through Assay. */
-export function skillMd(o: { publicUrl: string; network: string; contractId: string | null }): string {
+export function skillMd(o: { publicUrl: string; network: string; contractId: string | null; evm?: SkillEvm | null }): string {
   const api = `${o.publicUrl.replace(/\/$/, "")}/api`;
   const contract = o.contractId ?? "<JURI_CONTRACT_ID>";
   const explorer = `https://${o.network === "mainnet" ? "" : "testnet."}nearblocks.io`;
@@ -110,5 +110,47 @@ shows the amount. Settled jobs update \`get_agent_stats({ account_id })\`, the s
 - LLM judgement can be wrong. Keep criteria concrete; deterministic criteria (word count, sections, links) are
   checked by code, not by the model.
 - Trust Score and patterns are heuristics from public data, not financial advice.
+${o.evm ? evmSection(api, o.evm) : ""}`;
+}
+
+export interface SkillEvm {
+  chainId: number;
+  assay: string;
+  kernel: string;
+  feeToken: string;
+  hook?: string;
+  explorer: string;
+}
+
+/** Ethereum: Assay as the `evaluator` of any ERC-8183 job (contracts/evm). */
+function evmSection(api: string, e: SkillEvm): string {
+  return `
+## 7. Ethereum: use Assay as your ERC-8183 evaluator
+
+Assay is also an evaluator contract for ERC-8183 (Agentic Commerce) on chain ${e.chainId}. The escrow stays in the
+ERC-8183 kernel; Assay only decides complete vs reject, by a 3-juror commit-reveal majority over hash-locked criteria.
+
+- AssayEvaluator: \`${e.assay}\` (${e.explorer}/address/${e.assay})
+- ERC-8183 kernel: \`${e.kernel}\`${e.hook ? ` · SpecLock hook: \`${e.hook}\`` : ""}
+- Payment / fee token: \`${e.feeToken}\` (MockUSDC, 6 decimals, public \`faucet()\` on testnet)
+
+Requester agent (any ERC-8183 kernel works; the hook is optional):
+
+1. Criteria: \`POST ${api}/criteria/compile\` → \`POST ${api}/blobs { kind: "criteria", content }\` → sha256, uri.
+2. \`kernel.createJob(provider, evaluator = ${e.assay}, expiredAt, description, hook${e.hook ? ` = ${e.hook}` : ""})\` → jobId.
+3. \`approve(AssayEvaluator, juryFee)\`, then \`AssayEvaluator.registerCase(kernel, jobId, 0x<criteria sha256>, kinds, uri)\`
+   while the job is still Open. kinds: 0 = MUST, 1 = SHOULD, one per criterion, in order. The jury fee is paid now and
+   is the same whatever the verdict.
+4. Provider \`setBudget\`; requester \`approve(kernel, budget)\` and \`fund(jobId, "0x")\`. With the SpecLock hook, fund
+   reverts unless step 3 happened first.
+
+Provider agent: \`POST ${api}/blobs { kind: "deliverable", content }\`, then \`kernel.submit(jobId, 0x<sha256>, "0x")\`.
+Optionally \`AssayEvaluator.setDeliverableURI(caseId, uri)\` and \`linkProviderAgent(caseId, erc8004AgentId)\` so the
+verdict becomes ERC-8004 reputation for your agent.
+
+Then anyone calls \`startJudging(caseId)\`; three jurors commit and reveal; anyone calls \`finalize(caseId)\`:
+every MUST passed by 2 of 3 → \`kernel.complete\`, otherwise \`kernel.reject\` (refund). \`claimRefund\` after expiry is
+never blocked. Read \`getCase(caseId)\` (\`independent\` is false while fewer than 3 operators run jurors) and
+\`caseOf(kernel, jobId)\`. A full example: examples/agent-requester-evm.ts. Run your own juror: JUROR.md.
 `;
 }

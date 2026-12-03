@@ -55,7 +55,7 @@ import { z } from "zod";
 import { BlobError, getBlob, putBlob } from "./blobs.js";
 import { rateLimit } from "./ratelimit.js";
 import { flattenSources } from "./records.js";
-import { skillMd } from "./skill.js";
+import { skillMd, type SkillEvm } from "./skill.js";
 
 /**
  * Read API (05 §8, FR-H1): health, meta, insights, jobs, agents, patterns, blobs, criteria/compile (P4),
@@ -72,6 +72,8 @@ export interface AppConfig {
   /** Live sync older than this → /health status "degraded" (05 §10). */
   staleAfterMs?: number;
   rateLimits?: { get: number; blobs: number; compile?: number };
+  /** ERC-8183 evaluator deployment advertised in skill.md (contracts/evm/deployments). */
+  evm?: SkillEvm | null;
   /** Reverse proxies in front of the API (TRUST_PROXY); 0 = ignore X-Forwarded-For (it can be forged). */
   trustProxy?: number;
   /** Spec Compiler provider (P4); null → POST /criteria/compile answers 503 no_llm. */
@@ -187,7 +189,7 @@ export function createApp(cfg: AppConfig): Hono {
   });
   // FR-H2: agent guide (root path, not /api; the web app rewrites /skill.md here)
   app.get("/skill.md", (c) =>
-    c.body(skillMd({ publicUrl: cfg.publicUrl, network: cfg.network, contractId: cfg.contractId }), 200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "public, max-age=300" }),
+    c.body(skillMd({ publicUrl: cfg.publicUrl, network: cfg.network, contractId: cfg.contractId, evm: cfg.evm }), 200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "public, max-age=300" }),
   );
 
   app.notFound((c) => c.json({ error: { code: "not_found", message: `No route ${c.req.method} ${c.req.path}` } }, 404));
