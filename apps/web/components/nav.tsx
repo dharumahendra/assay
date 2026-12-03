@@ -11,6 +11,7 @@ const LINKS: { href: string; label: string; also?: string[]; external?: boolean 
   { href: "/jobs", label: "Jobs", also: ["/agents", "/patterns"] },
   { href: "/protected", label: "Protected Jobs" },
   { href: "/jury", label: "Jury" },
+  { href: "/evm", label: "Ethereum" },
   { href: "/methodology", label: "Methodology" },
 ];
 
