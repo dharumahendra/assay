@@ -14,6 +14,7 @@ Ditulis 2026-12-04 00:20 WIB, saat hacking baru dimulai. Dokumen ini ikut di-com
 | Bentuk Assay di Ethereum | **Bukan escrow baru.** Assay menjadi **evaluator ERC-8183**: juri AI 3 model (commit-reveal) yang dipasang sebagai `evaluator` pada job ERC-8183 mana pun. Escrow tetap memakai kontrak standar ERC-8183. |
 | Chain utama | **Ethereum Sepolia.** Nama ENS wajib di Sepolia/Mainnet, ERC-8004 resmi ada di Sepolia, Uniswap juga ada di Sepolia. Kode yang sama bisa di-deploy ke Base nanti, karena job ERC-8183 (Virtuals ACP) aktif di Base. |
 | 3 partner prize (maksimal 3) | **ENS** ($5k), **Uniswap Foundation** ($3k umum + $2k khusus Continuity), **Tachi** ($1,75k). Alasan dan alternatif di §5. |
+| Kelemahan (pasar kecil, pesaing, juri satu operator) | Penyesuaian di §2.5: satu juri untuk banyak pasar, perbandingan jujur dengan ThoughtProof (sudah diarsipkan), juri permissionless dengan bond + aturan operator berbeda + label independensi yang jujur. |
 | Finalist | Pilih **"Finalist and Partner Prizes"**. Hadiah solo kecil (250 USDC), tapi tetap dapat paparan dan dinilai juri utama. |
 | Deadline | **Minggu 6 Des 2026, 12:00 EST = Senin 7 Des 2026, 00:00 WIB.** Live judging: Senin 7 Des 12:00 EST = Selasa 8 Des 00:00 WIB. |
 
@@ -87,8 +88,13 @@ Sumber: <https://ethglobal.com/events/agenticmarkets/info/details>, <https://eth
 
 Assay **bukan yang pertama**:
 
-- Di thread Magicians, satu tim sudah deploy **evaluator multi-model ERC-8183 di Base mainnet** (3+ model, ambang
-  konsensus).
+- **ThoughtProof** sudah deploy evaluator multi-model ERC-8183 di Base mainnet (Maret 2026).
+  - Repo-nya ([erc8183-evaluator](https://github.com/ThoughtProof/erc8183-evaluator)) **diarsipkan 6 Nov 2026**, dengan
+    label *"HISTORICAL/EXPERIMENTAL … Not production settlement"*.
+  - Dari README dan riwayat commit, desainnya: hasil multi-model dari layanan off-chain disimpan on-chain
+    (`storeVerification` dengan tanda tangan), lalu `finalize` permissionless, ditambah feedback ERC-8004 dan ambang
+    per tier biaya.
+  - ThoughtProof kini fokus ke API verifikasi dan standar ERC-8210 (Agent Assurance).
 - Sentinel menjual reputasi agen ACP ke registri ERC-8004.
 - clawplaza memakai satu koordinator AI dan panel "Arbiters".
 
@@ -116,12 +122,65 @@ Sebutkan pesaing di README (bagian Related work) supaya juri tahu kamu sadar pos
 |---|---|
 | Kebutuhan | Tinggi untuk job bernilai dan subjektif (riset, kode, konten). Rendah untuk job murah atau yang bisa dicek otomatis. |
 | Biaya | Inferensi sekitar $0,005 per job (3 panggilan). Gas commit+reveal 3 juri ≈ 6 tx + finalize: murah di L2 (Base), mahal di L1. **Produksi harus di L2.** |
-| Kelemahan terbesar | **Semua juri masih dijalankan satu operator.** Ini pertanyaan pertama dari orang Ethereum. Langkah kecil yang bisa diambil sekarang: pendaftaran juri permissionless dengan bond, dan slashing hanya untuk kesalahan objektif (tidak reveal). Lihat §4.1 SHOULD. |
+| Kelemahan terbesar | **Semua juri masih dijalankan satu operator.** Ini pertanyaan pertama dari orang Ethereum. Penyesuaiannya di §2.5 C. |
 | Syarat agar dipakai | (1) cukup ganti alamat `evaluator` di job ERC-8183 yang sudah ada, tanpa kontrak escrow baru; (2) jalan di Base, tempat job ACP berada; (3) juri independen dengan stake; (4) SDK/skill.md untuk agen requester; (5) harga per job yang jelas. |
 
 **Kesimpulan:** layak dibangun sebagai **infrastruktur** (evaluator plug-in), bukan sebagai marketplace sendiri. Plan di
 bawah sudah disesuaikan ke arah itu. Pemakaian nyata dalam beberapa bulan bergantung pada pertumbuhan ERC-8183 dan
 apakah juri bisa dibuat independen. Tulis ini juga di bagian Limits README.
+
+### 2.5 Penyesuaian untuk tiga kelemahan
+
+#### A. Pasar kecil (92 job ERC-8183 per minggu)
+
+Ukuran pasar tidak bisa diubah dalam 3 hari. Yang bisa dilakukan: tidak bergantung pada satu pasar, dan jujur soal
+angkanya.
+
+| Penyesuaian | Dampak | Prioritas |
+|---|---|---|
+| **Satu juri untuk banyak pasar.** Kontrak EVM yang sama dipakai kernel ERC-8183 mana pun di chain EVM mana pun: Sepolia sekarang, Tachi Signet, dan Base (tempat ACP Virtuals) setelah hackathon. Ditambah pasar NEAR yang sudah jalan (1.185 job di snapshot). Pool juri dipakai bersama. | Permintaan dari beberapa pasar dijumlahkan. Juri independen dapat penghasilan dari semua pasar sekaligus (lihat C). | MUST (sudah inti plan) |
+| **Validator ERC-8004.** Setelah `finalize`, kirim `validationResponse` (skor 0–100 + hash bukti) ke Validation Registry. Agen ERC-8004 mana pun bisa minta validasi, tidak harus lewat job ERC-8183. Cek dulu apakah registry ini sudah ter-deploy di Sepolia. Kalau belum, emit event dengan bentuk yang sama dan tulis batasannya. | Jangkauan lebih luas dari ERC-8183 saja. Menjawab P5. | SHOULD |
+| **Biaya per job di README** (gas + inferensi, diukur dari case showcase). Tidak ada biaya tetap besar, jadi layanan tetap masuk akal di volume kecil. | Menjawab kriteria Practicality | MUST |
+| **API verifikasi per panggilan (x402).** Agen mengirim kriteria + deliverable, dapat bundel vonis 3 model yang ditandatangani, tanpa escrow. | Pasar bayar-per-request jauh lebih besar dari escrow | pasca-hackathon |
+| **Uji permintaan nyata.** Tawarkan evaluasi gratis untuk N job pertama ke agen ACP di Base, lalu ukur berapa yang benar-benar memakai Assay. | Bukti, bukan klaim | pasca-hackathon |
+
+#### B. Pesaing
+
+Hasil cek (§2.3): evaluator multi-model ERC-8183 milik ThoughtProof sudah **diarsipkan** dan tidak dipakai untuk
+settlement produksi. Artinya dua hal:
+
+- Slot "evaluator ERC-8183 multi-model on-chain" sedang kosong.
+- Tapi itu juga **sinyal peringatan**: tim yang sudah membangunnya berhenti, kemungkinan karena permintaannya belum ada.
+  Jangan klaim pasar besar.
+
+| Penyesuaian | Prioritas |
+|---|---|
+| **Perbaiki Related work di README.** Sebut ThoughtProof dengan status sebenarnya. Jangan klaim `finalize` permissionless atau feedback ERC-8004 sebagai hal unik, karena mereka sudah punya. | MUST |
+| **Tekankan pembeda yang tidak terlihat di desain mereka:** tiap juri punya key sendiri dan commit-reveal on-chain (bukan satu tanda tangan dari satu layanan), kriteria dikunci hash sebelum kerja, eval injeksi yang bisa direproduksi, bayaran juri netral, aturan operator berbeda (C). Baca kontrak mereka (`src/`) sebelum menulis perbandingan final. | MUST |
+| **Kompatibel, bukan bersaing.** Bundel vonis Assay mengikuti bentuk Verification Output Schema di thread ERC-8210 (`verdict` APPROVE/DENY/UNCERTAIN, `subject`, `assessors[]`, `validUntil`), supaya bisa jadi bukti klaim ERC-8210. Cek thread-nya dulu, karena masih draft. | COULD |
+| **Evaluator luar sebagai juri.** Lewat adaptor, layanan evaluator lain (termasuk pesaing) bisa menjadi salah satu juri. Pesaing berubah jadi operator juri tambahan. | pasca-hackathon |
+
+#### C. Independensi juri (semua dijalankan satu operator)
+
+Tidak bisa diselesaikan penuh dalam 3 hari. Yang bisa: membuat sistemnya **terbuka untuk operator lain**, dan **jujur
+saat belum independen**.
+
+| Penyesuaian | Detail | Prioritas |
+|---|---|---|
+| Pendaftaran juri permissionless dengan bond | Siapa saja bisa `registerJuror` dengan menyetor bond (MockUSDC di testnet). Naik dari SHOULD ke MUST. | **MUST** |
+| Slashing hanya untuk kesalahan objektif | Tidak commit, tidak reveal, atau reveal tidak cocok: bond dipotong sedikit, dan juri dinonaktifkan setelah N kali. **Tidak pernah** dipotong karena beda pendapat dengan mayoritas, karena itu memaksa juri ikut-ikutan. | **MUST** |
+| Aturan operator berbeda | Tiap juri tercatat dengan `operator` (alamat yang mendaftarkannya). Seleksi memilih maksimal 1 juri per operator. Kalau operator aktif kurang dari 3, case tetap jalan tapi ditandai `independent = false` on-chain. | **MUST** |
+| Label jujur | Halaman case menampilkan "3 operator berbeda" atau "Belum independen: 1 operator". Label yang sama dipakai di README dan video. | **MUST** |
+| Paket juror node | `pnpm juror` dan image Docker `assay-juror`: jalan dengan key dan API key model milik operator sendiri (endpoint OpenAI-compatible apa saja). `JUROR.md` menjelaskan cara gabung dalam 10 menit. | **MUST** |
+| Rekrut operator luar | Jumat pagi, posting di Discord ETHGlobal: ajak hacker lain menjalankan satu juri (bond dari faucet MockUSDC). Target minimal 1 operator luar ikut di case showcase. | SHOULD (tidak bisa dijamin) |
+| Keragaman provider inferensi | Juri satu case tidak boleh semuanya memakai provider yang sama. Ini mengurangi titik gagal infrastruktur, walau belum independensi operator. | COULD |
+
+**Sisa kelemahan yang wajib ditulis jujur:**
+
+- Satu orang tetap bisa mendaftarkan beberapa operator (Sybil). Bond membuatnya mahal, tapi tidak mencegahnya.
+- Di testnet, bond MockUSDC tidak punya nilai ekonomi. Yang didemokan adalah mekanismenya.
+- Jalan jangka panjang: seleksi berbobot reputasi juri, banding ke juri yang lebih besar dengan biaya ditanggung pihak
+  yang kalah (mirip Kleros), dan VRF untuk seed seleksi.
 
 ---
 
@@ -180,12 +239,15 @@ contracts/evm/
 
 **`AssayEvaluator`: state dan fungsi**
 
-- `Juror { payout, ensNode, erc8004Id, model, active, votes, agreements, missed, bond }`
+- `Juror { operator, payout, ensNode, erc8004Id, model, active, votes, agreements, missed, bond }`
 - `Case { kernel, jobId, client, provider, criteriaHash, kinds[], criteriaURI, juryFee, round, jury[3], commitDeadline,
   revealDeadline, status, commits, reveals, paramsSnapshot }`
-- `registerJuror(payout, ensNode, erc8004Id, model)`:
-  - **MUST:** hanya owner.
-  - **SHOULD:** permissionless dengan bond USDC.
+- `registerJuror(juror, payout, ensNode, erc8004Id, model)`:
+  - Permissionless. `msg.sender` tercatat sebagai `operator` dan wajib menyetor `jurorBond`.
+  - `exitJuror()`: bond kembali setelah masa tunggu dan tanpa case yang masih terbuka.
+- Slashing (§2.5 C), hanya untuk kesalahan objektif: tidak commit, tidak reveal, atau reveal tidak cocok.
+  - Potongan bond masuk ke treasury.
+  - Juri dinonaktifkan setelah `maxMisses` kali.
 - `registerCase(kernel, jobId, criteriaHash, kinds, criteriaURI)`:
   - Revert kecuali `getJob(jobId).status == Open`, `msg.sender == client`, dan `evaluator == address(this)`.
   - Menarik `juryFee` dari client. Parameter disalin ke case saat itu juga, jadi perubahan parameter oleh owner tidak
@@ -193,6 +255,9 @@ contracts/evm/
 - `startJudging(caseId)`:
   - Siapa saja boleh memanggil, saat job di kernel berstatus `Submitted`.
   - Seleksi Fisher–Yates dengan seed `keccak(prevrandao, caseId, round)`. Client dan provider dikecualikan.
+  - Maksimal 1 juri per `operator`.
+  - Kalau operator aktif kurang dari 3, kursi sisa diisi dari operator yang sama dan case diberi `independent = false`.
+    Flag ini ikut di event `JurySelected` dan `CaseSettled`.
 - `commitVote(caseId, commitment)`: hanya juri case itu, sebelum `commitDeadline`.
 - `revealVote(caseId, verdicts[], injectionFlag, evidenceHash, salt, attestationHash, model)`:
   - Dicek dengan `commitment == keccak256(abi.encode(chainid, address(this), caseId, juror, verdicts, injectionFlag,
@@ -228,7 +293,9 @@ contracts/evm/
 - hook SpecLock menolak `fund` tanpa kriteria terdaftar
 - pembagian fee
 - juri memanggil `kernel.complete` → revert
-- (SHOULD) slash bond juri yang tidak reveal
+- bond juri yang tidak reveal dipotong; juri yang kalah suara mayoritas **tidak** dipotong
+- 3 operator → `independent = true`; 1 operator dengan 3 juri → tetap terpilih, `independent = false`
+- tidak ada dua juri dari operator yang sama dalam satu case selama operator lain tersedia
 - vektor commitment sama dengan versi TypeScript
 
 **Catatan keamanan untuk README:**
@@ -246,6 +313,7 @@ contracts/evm/
 | `services/workers/src/e2e-evm.ts` | `pnpm e2e:evm`: anvil lokal, deploy, satu case penuh dengan juri rekaman. Jalan juga di Windows. |
 | `services/api/src/skill.ts` | bagian "Use Assay as your ERC-8183 evaluator" (alur agen requester dan provider) |
 | `examples/agent-requester-evm.ts` | contoh SDK: compile kriteria → createJob → registerCase → fund → ikuti vonis |
+| `services/workers/src/juror-node.ts`, `Dockerfile.juror`, `JUROR.md` | juror node untuk operator luar: satu key juri, satu model (OpenAI-compatible), `registerJuror` + bond, lalu loop judge/commit/reveal memakai runner yang sama |
 | `apps/web` | wagmi + viem (MetaMask/injected); `/protected/new?chain=sepolia`, `/protected/sepolia/[id]` dengan **Verify against chain**, `/jury?chain=sepolia` dengan nama ENS |
 | CI | job `forge test` dan `pnpm e2e:evm` |
 
@@ -343,15 +411,16 @@ Prioritas: **MUST** harus selesai. **SHOULD** dikerjakan kalau MUST aman. **COUL
 | Waktu | Pekerjaan | Prioritas |
 |---|---|---|
 | **Kamis 4 Des** 00:20–01:30 | Pastikan sudah **diterima** di event (Apply to attend / dashboard). Tag `pre-agenticmarkets` di `dd8ac58` lalu push tag. Commit plan ini. Buat 6 wallet Sepolia (deployer, requester, provider, v1–v3) dan minta ETH dari faucet. Tanya di Discord ETHGlobal apakah ENS, Uniswap umum, dan Tachi terbuka untuk Continuity. | MUST |
-| 09:00–14:00 | `contracts/evm`: vendor kernel, AssayEvaluator, MockUSDC, tes Foundry (daftar di §4.1) | MUST |
-| 14:00–16:00 | Deploy script, deploy ke Sepolia, verifikasi di Etherscan | MUST |
-| 16:00–22:00 | `evm.ts` + vektor commitment, `chain-evm.ts`, `jury-main` multi-chain; satu case di anvil lalu di Sepolia | MUST |
-| **Jumat 5 Des** 08:00–12:00 | Web: wagmi, wizard EVM, halaman case + Verify against chain | MUST |
-| 12:00–16:00 | ENS: nama, subname, record ENSIP-25/26, identitas ERC-8004, resolusi di UI, `jury:spawn` / `jury:prune` | SHOULD (ENS) |
-| 16:00–19:00 | Uniswap: pool Sepolia, `withdrawAsETH` + `FeeSwapper` + tes, `FEEDBACK.md` | SHOULD (Uniswap) |
-| 19:00–22:00 | Hook SpecLock; pendaftaran juri dengan bond + slash untuk yang tidak reveal | SHOULD |
+| 09:00–15:00 | `contracts/evm`: vendor kernel, AssayEvaluator (termasuk juri permissionless + bond, slashing objektif, aturan operator berbeda, flag `independent`), MockUSDC, tes Foundry (daftar di §4.1) | MUST |
+| 15:00–17:00 | Deploy script, deploy ke Sepolia, verifikasi di Etherscan | MUST |
+| 17:00–23:00 | `evm.ts` + vektor commitment, `chain-evm.ts`, `jury-main` multi-chain; satu case di anvil lalu di Sepolia | MUST |
+| **Jumat 5 Des** 08:00–11:00 | Web: wagmi, wizard EVM, halaman case + Verify against chain + label independensi | MUST |
+| 11:00–13:00 | Juror node (`pnpm juror`, `Dockerfile.juror`, `JUROR.md`). **Langsung posting ajakan di Discord ETHGlobal**, supaya operator luar punya waktu sampai Sabtu siang. | MUST (posting: SHOULD) |
+| 13:00–17:00 | ENS: nama, subname, record ENSIP-25/26, identitas ERC-8004, resolusi di UI, `jury:spawn` / `jury:prune` | SHOULD (ENS) |
+| 17:00–20:00 | Uniswap: pool Sepolia, `withdrawAsETH` + `FeeSwapper` + tes, `FEEDBACK.md` | SHOULD (Uniswap) |
+| 20:00–22:00 | Hook SpecLock; `validationResponse` ERC-8004 setelah finalize (§2.5 A) | SHOULD |
 | **Sabtu 6 Des** 08:00–10:30 | Deploy ke Tachi Signet + satu case E2E | COULD (Tachi) |
-| 10:30–13:00 | **Dua case showcase di Sepolia:** (A) deliverable jujur → Completed; (B) deliverable dengan injeksi → Rejected. Simpan semua link tx. Deploy web (Vercel) dan API (Railway) dengan env EVM. | MUST |
+| 10:30–13:00 | **Dua case showcase di Sepolia:** (A) deliverable jujur → Completed; (B) deliverable dengan injeksi → Rejected. Kalau ada operator luar, pastikan jurinya ikut terpilih. Simpan semua link tx dan catat biaya gas + inferensi per case (§2.5 A). Deploy web (Vercel) dan API (Railway) dengan env EVM. | MUST |
 | 13:00–16:00 | README, `AI_USAGE.md`, `SUBMISSION.md`, `skill.md`, contoh SDK | MUST |
 | 16:00–19:30 | Rekam dan edit video (§7.4) | MUST |
 | 19:30–21:30 | Isi form submission, tulisan untuk tiap partner, isi form feedback Uniswap. **Submit sebelum 22:00** | MUST |
@@ -360,10 +429,16 @@ Prioritas: **MUST** harus selesai. **SHOULD** dikerjakan kalau MUST aman. **COUL
 
 **Batas potong:**
 
-- Kalau Kamis malam case pertama di Sepolia belum jalan: buang Tachi dan bond/slash.
+- Kalau Kamis malam case pertama di Sepolia belum jalan: buang Tachi dan `validationResponse` ERC-8004.
 - Kalau Jumat malam ENS belum resolve: tetap pakai ENS (prize terbesar yang realistis), lalu buang Uniswap dan cari
   pengganti yang ringan (ParticleCS atau tidak ada).
-- MUST tidak boleh dikorbankan: kontrak Sepolia, 2 case live, halaman web, README before/new, video.
+- MUST tidak boleh dikorbankan:
+  - kontrak Sepolia dengan juri permissionless dan label independensi
+  - 2 case live
+  - halaman web
+  - juror node + `JUROR.md`
+  - README before/new
+  - video
 
 **Disiplin commit:** satu commit per langkah kecil (kontrak, tes, script, adapter, halaman). Jangan menumpuk lalu commit
 besar sekali.
@@ -433,6 +508,7 @@ besar sekali.
 | R5 | Kredit NEAR AI Cloud habis atau API down saat demo | Provider fallback OpenAI-compatible yang sudah ada. Mode RECORDED untuk e2e. Rekam case showcase lebih awal (Sabtu siang). |
 | R6 | Dianggap "dibuat seluruhnya oleh AI" | §7.2. Kerjakan dan catat sendiri bagian-bagian kunci. |
 | R7 | Partner menolak proyek Continuity | Tanya di Discord pada jam pertama. Pool Uniswap $2k khusus Continuity tetap aman. |
+| R8 | Tidak ada operator luar yang mau menjalankan juri | Mekanismenya tetap didemokan: daftarkan juri kedua dari wallet operator berbeda milikmu sendiri, dan **beri label jujur** bahwa itu milikmu. Case showcase menampilkan `independent = false` kalau memang begitu. Jangan menyamarkan juri sendiri sebagai pihak luar. |
 
 ---
 
@@ -444,6 +520,9 @@ besar sekali.
 - [ ] `AI_USAGE.md`, `PLAN.md`, devlog di repo
 - [ ] `FEEDBACK.md` + form Uniswap terisi (link dicatat di form submission)
 - [ ] Nama ENS juri resolve di Sepolia; demo live tanpa nilai hard-coded
+- [ ] Juri bisa didaftarkan siapa saja (bond); `JUROR.md` teruji dari clone bersih; label independensi di UI dan README
+      sesuai kenyataan
+- [ ] Related work menyebut status ThoughtProof dengan benar; biaya per job tercantum
 - [ ] Case E2E di Tachi Signet dengan link explorer
 - [ ] Video 2–4 menit, ≥720p, suara sendiri, tidak dipercepat, tanpa TTS
 - [ ] Tidak ada secret di repo atau bundle web (`scan-bundle` CI hijau)
