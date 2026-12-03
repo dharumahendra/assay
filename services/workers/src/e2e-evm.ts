@@ -184,6 +184,11 @@ async function main() {
     console.log(`withdraw v1 → ${bal} mUSDC (${wd.hash}) ${bal === earned[0] ? "OK" : "FAIL"}`);
     console.log(`gas per job (client/provider side, avg of ${jobs.length}): ${Object.entries(gas).map(([k, g]) => `${k} ${g / BigInt(jobs.length)}`).join(" · ")}`);
   } finally {
+    if (process.env.E2E_KEEP && !failed) {
+      // Leave the chain running with both settled cases, e.g. to point the web app at it (NEXT_PUBLIC_EVM_RPC_URL).
+      console.log(`E2E_KEEP: anvil stays up on ${RPC} (Ctrl+C to stop)`);
+      await new Promise(() => setInterval(() => {}, 60_000)); // a timer keeps the event loop (and anvil) alive
+    }
     anvil.kill();
     db.$client.close();
     rmSync(blobDir, { recursive: true, force: true });
