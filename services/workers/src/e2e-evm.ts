@@ -183,6 +183,17 @@ async function main() {
     if (bal !== earned[0]) failed++;
     console.log(`withdraw v1 → ${bal} mUSDC (${wd.hash}) ${bal === earned[0] ? "OK" : "FAIL"}`);
     console.log(`gas per job (client/provider side, avg of ${jobs.length}): ${Object.entries(gas).map(([k, g]) => `${k} ${g / BigInt(jobs.length)}`).join(" · ")}`);
+    // Jury side, from the receipts of the transactions that emitted each event (startJudging, 3 commits, 3 reveals, finalize).
+    const jury: Record<string, bigint> = {};
+    for (const [label, eventName] of [["startJudging", "JurySelected"], ["commit×3", "VoteCommitted"], ["reveal×3", "VoteRevealed"], ["finalize", "CaseSettled"]] as const) {
+      const logs = await pub.getContractEvents({ address: d.assay, abi: assayEvaluatorAbi, eventName, fromBlock: 0n });
+      for (const h of new Set(logs.map((l) => l.transactionHash))) jury[label] = (jury[label] ?? 0n) + (await pub.getTransactionReceipt({ hash: h })).gasUsed;
+    }
+    const n = BigInt(jobs.length);
+    const juryTotal = Object.values(jury).reduce((a, g) => a + g, 0n) / n;
+    const clientTotal = Object.values(gas).reduce((a, g) => a + g, 0n) / n;
+    console.log(`gas per job (jury side, avg of ${jobs.length}): ${Object.entries(jury).map(([k, g]) => `${k} ${g / n}`).join(" · ")} · total ${juryTotal}`);
+    console.log(`gas per job, everything: ${clientTotal + juryTotal}`);
   } finally {
     if (process.env.E2E_KEEP && !failed) {
       // Leave the chain running with both settled cases, e.g. to point the web app at it (NEXT_PUBLIC_EVM_RPC_URL).
