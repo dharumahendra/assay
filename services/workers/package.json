@@ -28,7 +28,8 @@
     "e2e:evm": "tsx src/e2e-evm.ts",
     "evm:wallets": "tsx src/evm-wallets.ts",
     "juror": "tsx src/juror-node.ts",
-    "evm:setup": "tsx src/evm-setup.ts"
+    "evm:setup": "tsx src/evm-setup.ts",
+    "jury:ens": "tsx src/jury-ens.ts"
   },
   "dependencies": {
     "@juri/jury": "workspace:*",
