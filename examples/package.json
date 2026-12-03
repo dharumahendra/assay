@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "agent-requester": "tsx agent-requester.ts"
+    "agent-requester": "tsx agent-requester.ts",
+    "agent-requester-evm": "tsx agent-requester-evm.ts"
   },
   "dependencies": {
-    "near-api-js": "5.1.1"
+    "near-api-js": "5.1.1",
+    "viem": "^2"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
