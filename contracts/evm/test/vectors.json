@@ -1,0 +1,69 @@
+{
+  "note": "Shared by AssayEvaluator Foundry test and packages/shared evm.test.ts",
+  "vectors": [
+    {
+      "chainId": 11155111,
+      "caseId": 1,
+      "round": 0,
+      "juror": "0x1111111111111111111111111111111111111111",
+      "verdicts": [
+        1,
+        1,
+        1
+      ],
+      "injectionFlag": false,
+      "assay": "0x00000000000000000000000000000000a55a7000",
+      "evidenceHash": "0x0101010101010101010101010101010101010101010101010101010101010101",
+      "salt": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a01",
+      "commitment": "0xdf29f4055c606cb429198eacddfa237bebbf6a9d4a52643ef5825f5863137d99"
+    },
+    {
+      "chainId": 11155111,
+      "caseId": 2,
+      "round": 0,
+      "juror": "0x2222222222222222222222222222222222222222",
+      "verdicts": [
+        0,
+        1,
+        2,
+        1
+      ],
+      "injectionFlag": true,
+      "assay": "0x00000000000000000000000000000000a55a7000",
+      "evidenceHash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+      "salt": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a02",
+      "commitment": "0xf46ada1e303c951022688d8d007d59b9c1388d976bfa4c123ab2e7c33dbef654"
+    },
+    {
+      "chainId": 11155111,
+      "caseId": 2,
+      "round": 1,
+      "juror": "0x2222222222222222222222222222222222222222",
+      "verdicts": [
+        0,
+        1,
+        2,
+        1
+      ],
+      "injectionFlag": true,
+      "assay": "0x00000000000000000000000000000000a55a7000",
+      "evidenceHash": "0x0303030303030303030303030303030303030303030303030303030303030303",
+      "salt": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a03",
+      "commitment": "0xa27a273ddc6d135380428bb1ce42dcc8983993f82abef02864a00bd872cbd310"
+    },
+    {
+      "chainId": 31337,
+      "caseId": 7,
+      "round": 0,
+      "juror": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      "verdicts": [
+        2
+      ],
+      "injectionFlag": false,
+      "assay": "0x00000000000000000000000000000000a55a7000",
+      "evidenceHash": "0x0404040404040404040404040404040404040404040404040404040404040404",
+      "salt": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a04",
+      "commitment": "0x0be94398197ac146e957e8758f4691176d1c4f3e9400095fc1cff82aa931e20c"
+    }
+  ]
+}
