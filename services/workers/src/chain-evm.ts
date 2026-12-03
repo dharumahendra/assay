@@ -57,9 +57,9 @@ export function loadDeployment(chainId: number, env = process.env): EvmDeploymen
   const d = {
     chainId,
     deployBlock: fromFile?.deployBlock ?? 0,
-    assay: (env.ASSAY_ADDRESS ?? fromFile?.assay) as Address,
-    kernel: (env.KERNEL_ADDRESS ?? fromFile?.kernel) as Address,
-    feeToken: (env.FEE_TOKEN ?? fromFile?.feeToken) as Address,
+    assay: (env.ASSAY_ADDRESS || fromFile?.assay) as Address,
+    kernel: (env.KERNEL_ADDRESS || fromFile?.kernel) as Address,
+    feeToken: (env.FEE_TOKEN || fromFile?.feeToken) as Address,
     hook: fromFile?.hook,
   };
   if (!d.assay || !d.kernel) throw new Error(`no deployment for chain ${chainId}: run the Deploy script or set ASSAY_ADDRESS and KERNEL_ADDRESS`);

@@ -66,7 +66,7 @@ async function liveChain(): Promise<Chain> {
  *   optional EVM_KEEPER_KEY, ASSAY_ADDRESS / KERNEL_ADDRESS (else contracts/evm/deployments/<chainId>.json).
  */
 async function evmLiveChain(name: string): Promise<EvmChain> {
-  const rpc = process.env.EVM_RPC_URL ?? process.env[`${name.toUpperCase()}_RPC_URL`];
+  const rpc = process.env.EVM_RPC_URL || process.env[`${name.toUpperCase()}_RPC_URL`];
   if (!rpc) throw new Error(`set EVM_RPC_URL or ${name.toUpperCase()}_RPC_URL`);
   const chainId = await createPublicClient({ transport: http(rpc) }).getChainId();
   const keeper = process.env.EVM_KEEPER_KEY ? privateKeyToAccount(process.env.EVM_KEEPER_KEY as Hex) : null;

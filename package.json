@@ -31,6 +31,7 @@
     "eval": "pnpm --filter @juri/jury eval",
     "e2e": "pnpm --filter @juri/workers e2e",
     "e2e:evm": "pnpm --filter @juri/workers e2e:evm",
+    "evm:wallets": "pnpm --filter @juri/workers evm:wallets",
     "scan:bundle": "node scripts/scan-bundle.mjs"
   }
 }

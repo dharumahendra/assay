@@ -25,7 +25,8 @@
     "fund:demo": "tsx src/fund-demo.ts",
     "funder:smoke": "tsx src/funder-smoke.ts",
     "e2e": "tsx src/e2e.ts",
-    "e2e:evm": "tsx src/e2e-evm.ts"
+    "e2e:evm": "tsx src/e2e-evm.ts",
+    "evm:wallets": "tsx src/evm-wallets.ts"
   },
   "dependencies": {
     "@juri/jury": "workspace:*",
