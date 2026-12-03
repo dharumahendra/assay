@@ -101,6 +101,8 @@ export interface EvmChainOptions {
   keeper?: PrivateKeyAccount | null;
   /** Ignore cases below this id (old demo cases). */
   fromCase?: number;
+  /** Assay API base (e.g. https://api.assay…): deliverables without a deliverableURI are fetched from <base>/api/blobs/<sha>. */
+  blobBaseUrl?: string;
   /** Log scan window for the kernel's JobSubmitted events (public RPCs cap eth_getLogs ranges). */
   logChunk?: bigint;
 }
@@ -208,7 +210,7 @@ export async function evmChain(o: EvmChainOptions): Promise<EvmChain> {
       created_at: "0",
       submit_deadline: s2ns(job.expiredAt),
       deliverable_hash: deliverable ? fromBytes32(deliverable) : null,
-      deliverable_uri: dUri || null,
+      deliverable_uri: dUri || (deliverable && o.blobBaseUrl ? `${o.blobBaseUrl.replace(/\/$/, "")}/api/blobs/${fromBytes32(deliverable)}` : null),
       submitted_at: null,
       jury: seated,
       commit_deadline: s2ns(c.commitDeadline),
