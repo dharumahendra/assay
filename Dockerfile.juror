@@ -1,0 +1,37 @@
+# One independent Assay juror (JUROR.md). Holds a juror key and calls your own model endpoint; no API, no web.
+#   docker build -f Dockerfile.juror -t assay-juror .
+#   docker run --rm --env-file juror.env assay-juror register   # once: faucet mUSDC, post the bond, registerJuror
+#   docker run -d --env-file juror.env -v assay-juror:/data assay-juror   # judge / commit / reveal loop
+# juror.env: JUROR_KEY, JUROR_MODEL, FALLBACK_LLM_BASE_URL, FALLBACK_LLM_API_KEY, SEPOLIA_RPC_URL, ASSAY_API_URL.
+
+FROM node:20-bookworm-slim AS deps
+WORKDIR /app
+RUN corepack enable && apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/jury/package.json packages/jury/
+COPY services/api/package.json services/api/
+COPY services/workers/package.json services/workers/
+COPY scripts/package.json scripts/
+COPY examples/package.json examples/
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter @juri/workers...
+
+FROM node:20-bookworm-slim
+WORKDIR /app
+RUN corepack enable && apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=deps /app /app
+COPY packages packages
+COPY services/workers services/workers
+COPY contracts/evm/deployments contracts/evm/deployments
+COPY contracts/evm/test/vectors.json contracts/evm/test/vectors.json
+RUN pnpm --version
+
+ENV NODE_ENV=production \
+    JURY_CHAIN=sepolia \
+    JUROR_DB_PATH=/data/juror.db \
+    JUROR_BLOB_DIR=/data/blobs \
+    LOG_FORMAT=json
+WORKDIR /app/services/workers
+ENTRYPOINT ["npx", "tsx", "src/juror-node.ts"]
+CMD ["run"]
