@@ -8,6 +8,24 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IERC8183} from "./interfaces/IERC8183.sol";
 import {IFeeSwapper} from "./swap/UniswapV3FeeSwapper.sol";
 
+interface IERC8004Identity {
+    function ownerOf(uint256 agentId) external view returns (address);
+}
+
+/// @dev ReputationRegistry.giveFeedback as deployed by erc-8004/erc-8004-contracts.
+interface IERC8004Reputation {
+    function giveFeedback(
+        uint256 agentId,
+        int128 value,
+        uint8 valueDecimals,
+        string calldata tag1,
+        string calldata tag2,
+        string calldata endpoint,
+        string calldata feedbackURI,
+        bytes32 feedbackHash
+    ) external;
+}
+
 /// @title AssayEvaluator
 /// @notice A decentralized AI jury that any ERC-8183 job can name as its `evaluator`.
 ///
@@ -109,6 +127,9 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     address public treasury;
     Params public params;
     IFeeSwapper public feeSwapper;
+    address public identityRegistry; // ERC-8004 IdentityRegistry (Sepolia 0x8004A818…BD9e)
+    address public reputationRegistry; // ERC-8004 ReputationRegistry (Sepolia 0x8004B663…8713)
+    mapping(uint256 => uint256) public providerAgentId;
 
     mapping(address => Juror) internal _jurors;
     address[] public jurorList;
@@ -180,6 +201,19 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     event FeeWithdrawn(address indexed juror, address indexed payout, uint256 amount);
     event FeeWithdrawnAsETH(address indexed juror, address indexed payout, uint256 amountIn, uint256 ethOut);
     event FeeSwapperUpdated(address swapper);
+    event Erc8004Updated(address identity, address reputation);
+    event ProviderAgentLinked(uint256 indexed caseId, uint256 indexed agentId);
+    event FeedbackFailed(uint256 indexed caseId, uint256 indexed agentId);
+    /// Same shape as ERC-8004 ValidationRegistry.ValidationResponse (no ValidationRegistry is deployed on Sepolia yet).
+    event ValidationResponse(
+        address indexed validatorAddress,
+        uint256 indexed agentId,
+        bytes32 indexed requestHash,
+        uint8 response,
+        string responseURI,
+        bytes32 responseHash,
+        string tag
+    );
 
     // ───────────────────────────── errors ─────────────────────────────
 
@@ -210,6 +244,7 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     error CannotPrune();
     error NothingToWithdraw();
     error NoSwapper();
+    error NotAgentOwner();
     error InsufficientOutput(uint256 received, uint256 minOut);
 
     constructor(IERC20 feeToken_, address treasury_, Params memory params_) Ownable(msg.sender) {
@@ -547,8 +582,54 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
 
         c.status = mustOk ? CaseStatus.Completed : CaseStatus.Rejected;
         emit CaseSettled(caseId, c.status, result, reasonHash, c.independent, c.reveals);
+        _reportErc8004(caseId, c, result, reasonHash, mustOk);
         if (mustOk) kernel.complete(c.jobId, reasonHash, "");
         else kernel.reject(c.jobId, reasonHash, "");
+    }
+
+    // ───────────────────────────── ERC-8004 ─────────────────────────────
+
+    /// @notice The provider links its ERC-8004 agent id to the case, so the verdict becomes reputation for that agent.
+    function linkProviderAgent(uint256 caseId, uint256 agentId) external {
+        Case storage c = _case(caseId);
+        if (c.status != CaseStatus.Registered && c.status != CaseStatus.Committing) revert WrongCaseStatus();
+        if (IERC8183(c.kernel).getJob(c.jobId).provider != msg.sender) revert NotProvider();
+        if (identityRegistry != address(0) && IERC8004Identity(identityRegistry).ownerOf(agentId) != msg.sender) {
+            revert NotAgentOwner();
+        }
+        providerAgentId[caseId] = agentId;
+        emit ProviderAgentLinked(caseId, agentId);
+    }
+
+    function setErc8004(address identity, address reputation) external onlyOwner {
+        identityRegistry = identity;
+        reputationRegistry = reputation;
+        emit Erc8004Updated(identity, reputation);
+    }
+
+    /// @dev Publishes the verdict in the ERC-8004 ValidationRegistry event shape (response 0..100 = share of criteria
+    /// passed; responseHash = reasonHash), and, when a ReputationRegistry is set and the provider linked an agent id,
+    /// gives feedback that comes from a settled escrow rather than a free rating. A failing registry never blocks
+    /// settlement.
+    function _reportErc8004(uint256 caseId, Case storage c, uint8[] memory result, bytes32 reasonHash, bool mustOk)
+        internal
+    {
+        uint256 agentId = providerAgentId[caseId];
+        uint256 passed;
+        for (uint256 i; i < result.length; ++i) {
+            passed += result[i];
+        }
+        uint8 score = mustOk ? uint8((passed * 100) / result.length) : 0;
+        bytes32 requestHash = keccak256(abi.encode(block.chainid, c.kernel, c.jobId));
+        string memory tag = mustOk ? "assay:completed" : "assay:rejected";
+        emit ValidationResponse(address(this), agentId, requestHash, score, criteriaURI[caseId], reasonHash, tag);
+        address rep = reputationRegistry;
+        if (rep == address(0) || agentId == 0) return;
+        try IERC8004Reputation(rep).giveFeedback(
+            agentId, int128(uint128(score)), 0, "assay", tag, "", criteriaURI[caseId], reasonHash
+        ) {} catch {
+            emit FeedbackFailed(caseId, agentId);
+        }
     }
 
     // ───────────────────────────── internals ─────────────────────────────
