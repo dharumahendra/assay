@@ -6,6 +6,7 @@ import {
   EvidenceSchema,
   sha256Hex,
   verdictCode,
+  type CommitmentInput,
   type ContractJob,
   type CriteriaDoc,
   type Evidence,
@@ -51,6 +52,10 @@ export interface Chain {
   commit(verifier: string, id: number, commitment: string): Promise<string>;
   reveal(verifier: string, args: RevealVoteArgs): Promise<string>;
   nowNs(): bigint;
+  /** Prefix for runner_state keys so ids from different chains never collide (EVM: "evm:<chainId>:<assay>"). */
+  namespace?: string;
+  /** Chain-specific commitment (EVM: keccak256 over abi.encode). Default: the NEAR sha256 preimage (04 §5). */
+  commitmentFor?(c: CommitmentInput & { round: number }): string;
 }
 
 export interface RunnerDeps {
@@ -218,7 +223,7 @@ export async function tick(deps: RunnerDeps, ctxCache = new Map<string, JobConte
       }
       if (job.status !== "Committing") continue;
 
-      const key = roundKey(job);
+      const key = (chain.namespace ? `${chain.namespace}:` : "") + roundKey(job);
       const mine = job.jury.filter((v) => ours.has(v));
       const now = chain.nowNs();
       const commitDl = BigInt(job.commit_deadline);
@@ -233,14 +238,15 @@ export async function tick(deps: RunnerDeps, ctxCache = new Map<string, JobConte
           return;
         }
         const ev = evidenceOf(deps, st.evidence_sha!);
-        const commitment = buildCommitment({
+        const input: CommitmentInput = {
           jobId,
           verifierId: v,
           verdicts: ev.verdicts.map((x) => verdictCode(x.verdict)),
           injectionFlag: ev.injection_flag,
           evidenceHash: st.evidence_sha!,
           saltHex: st.salt!,
-        });
+        };
+        const commitment = chain.commitmentFor ? chain.commitmentFor({ ...input, round: job.restarts }) : buildCommitment(input);
         try {
           const [tx, ms] = await timed(() => chain.commit(v, jobId, commitment));
           setState(db, key, v, { phase: "committed", commit_tx: tx, error: null });
