@@ -360,6 +360,19 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
+    "name": "feeSwapper",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IFeeSwapper"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "feeToken",
     "inputs": [],
     "outputs": [
@@ -975,6 +988,19 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
+    "name": "setFeeSwapper",
+    "inputs": [
+      {
+        "name": "s",
+        "type": "address",
+        "internalType": "contract IFeeSwapper"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setParams",
     "inputs": [
       {
@@ -1145,6 +1171,25 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
+    "name": "withdrawAsETH",
+    "inputs": [
+      {
+        "name": "minOut",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "received",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "withdrawBond",
     "inputs": [
       {
@@ -1300,6 +1345,19 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "event",
+    "name": "FeeSwapperUpdated",
+    "inputs": [
+      {
+        "name": "swapper",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "FeeWithdrawn",
     "inputs": [
       {
@@ -1316,6 +1374,37 @@ export const assayEvaluatorAbi = [
       },
       {
         "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeeWithdrawnAsETH",
+    "inputs": [
+      {
+        "name": "juror",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "payout",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amountIn",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "ethOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1820,6 +1909,27 @@ export const assayEvaluatorAbi = [
   {
     "type": "error",
     "name": "CommitmentMismatch",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InsufficientOutput",
+    "inputs": [
+      {
+        "name": "received",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "minOut",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "NoSwapper",
     "inputs": []
   },
   {

@@ -6,6 +6,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC8183} from "./interfaces/IERC8183.sol";
+import {IFeeSwapper} from "./swap/UniswapV3FeeSwapper.sol";
 
 /// @title AssayEvaluator
 /// @notice A decentralized AI jury that any ERC-8183 job can name as its `evaluator`.
@@ -107,6 +108,7 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     IERC20 public immutable feeToken;
     address public treasury;
     Params public params;
+    IFeeSwapper public feeSwapper;
 
     mapping(address => Juror) internal _jurors;
     address[] public jurorList;
@@ -176,6 +178,8 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     );
     event FeeEarned(uint256 indexed caseId, address indexed juror, uint256 amount);
     event FeeWithdrawn(address indexed juror, address indexed payout, uint256 amount);
+    event FeeWithdrawnAsETH(address indexed juror, address indexed payout, uint256 amountIn, uint256 ethOut);
+    event FeeSwapperUpdated(address swapper);
 
     // ───────────────────────────── errors ─────────────────────────────
 
@@ -205,6 +209,8 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     error CannotRejoin();
     error CannotPrune();
     error NothingToWithdraw();
+    error NoSwapper();
+    error InsufficientOutput(uint256 received, uint256 minOut);
 
     constructor(IERC20 feeToken_, address treasury_, Params memory params_) Ownable(msg.sender) {
         if (address(feeToken_) == address(0) || treasury_ == address(0)) revert ZeroAddress();
@@ -217,6 +223,12 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
 
     function setParams(Params calldata p) external onlyOwner {
         _setParams(p);
+    }
+
+    /// @notice Swap adapter for withdrawAsETH. A juror only uses it by calling withdrawAsETH with its own `minOut`.
+    function setFeeSwapper(IFeeSwapper s) external onlyOwner {
+        feeSwapper = s;
+        emit FeeSwapperUpdated(address(s));
     }
 
     function setTreasury(address t) external onlyOwner {
@@ -318,6 +330,23 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         j.pruned = true;
         j.active = false;
         emit JurorPruned(juror, j.votes, j.agreements);
+    }
+
+    /// @notice Withdraw earned fees as native ETH through `feeSwapper` (Uniswap), so a juror pays its own gas from
+    /// what it earns. Reverts unless the payout address actually received at least `minOut` wei.
+    function withdrawAsETH(uint256 minOut) external nonReentrant returns (uint256 received) {
+        IFeeSwapper swapper = feeSwapper;
+        if (address(swapper) == address(0)) revert NoSwapper();
+        uint256 amount = earned[msg.sender];
+        if (amount == 0) revert NothingToWithdraw();
+        earned[msg.sender] = 0;
+        address payout = _jurors[msg.sender].payout;
+        uint256 before = payout.balance;
+        feeToken.safeTransfer(address(swapper), amount);
+        swapper.swapToETH(address(feeToken), amount, minOut, payout);
+        received = payout.balance - before;
+        if (received < minOut) revert InsufficientOutput(received, minOut);
+        emit FeeWithdrawnAsETH(msg.sender, payout, amount, received);
     }
 
     /// @notice Withdraw earned jury fees to the juror's payout address. Called by the juror key.
