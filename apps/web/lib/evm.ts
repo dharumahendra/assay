@@ -14,14 +14,20 @@ export const evmConfig = {
   kernel: (process.env.NEXT_PUBLIC_KERNEL_ADDRESS || "") as Address,
   deployBlock: BigInt(process.env.NEXT_PUBLIC_EVM_DEPLOY_BLOCK || 0),
   explorer: process.env.NEXT_PUBLIC_EVM_EXPLORER || "https://sepolia.etherscan.io",
+  // ENSv2 Universal Resolver (same address on mainnet and Sepolia; also valid on a Sepolia fork).
+  ensUniversalResolver: (process.env.NEXT_PUBLIC_ENS_UNIVERSAL_RESOLVER || "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe") as Address,
+  // ERC-8004 IdentityRegistry the juror ids live in (ENSIP-25 record key), and the chain it is on.
+  identityRegistry: (process.env.NEXT_PUBLIC_ERC8004_IDENTITY || "0x8004A818BFB912233c491871b3d84c89A494BD9e") as Address,
+  identityChainId: Number(process.env.NEXT_PUBLIC_ERC8004_CHAIN_ID || 11155111),
 };
 export const evmConfigured = () => /^0x[0-9a-fA-F]{40}$/.test(evmConfig.assay) && /^0x[0-9a-fA-F]{40}$/.test(evmConfig.kernel);
 
 export function evmClient(): PublicClient {
+  const contracts = { ensUniversalResolver: { address: evmConfig.ensUniversalResolver } };
   const chain =
     evmConfig.chainId === sepolia.id
-      ? { ...sepolia, rpcUrls: { default: { http: [evmConfig.rpcUrl] } } }
-      : defineChain({ id: evmConfig.chainId, name: `chain ${evmConfig.chainId}`, nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [evmConfig.rpcUrl] } } });
+      ? { ...sepolia, rpcUrls: { default: { http: [evmConfig.rpcUrl] } }, contracts: { ...sepolia.contracts, ...contracts } }
+      : defineChain({ id: evmConfig.chainId, name: `chain ${evmConfig.chainId}`, nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [evmConfig.rpcUrl] } }, contracts });
   return createPublicClient({ chain, transport: http(evmConfig.rpcUrl) }) as PublicClient;
 }
 
@@ -65,7 +71,11 @@ export interface EvmJuror {
   missed: number;
   bond: string;
   ens: string | null;
+  /** reverse record names the juror, forward addr matches, namehash = on-chain ensNode, and ENSIP-25 matches the ERC-8004 id */
   ensVerified: boolean;
+  ensip25: boolean;
+  ensStatus: string | null;
+  ensAgreement: string | null;
 }
 
 const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
@@ -131,12 +141,21 @@ export async function readJuror(c: PublicClient, address: Address): Promise<EvmJ
   };
   let ens: string | null = null;
   let ensVerified = false;
+  let ensip25 = false;
+  let ensStatus: string | null = null;
+  let ensAgreement: string | null = null;
   if (j.ensNode !== ZERO32) {
     try {
       ens = await c.getEnsName({ address });
       if (ens) {
         const fwd = await c.getEnsAddress({ name: ens });
-        ensVerified = !!fwd && fwd.toLowerCase() === address.toLowerCase() && namehash(ens) === j.ensNode;
+        const addrOk = !!fwd && fwd.toLowerCase() === address.toLowerCase() && namehash(ens) === j.ensNode;
+        const name = ens;
+        const text = (key: string) => c.getEnsText({ name, key }).catch(() => null);
+        [ensStatus, ensAgreement] = await Promise.all([text("assay.status"), text("assay.agreement")]);
+        // ENSIP-25: the name claims the same ERC-8004 agent the juror registered on AssayEvaluator.
+        if (j.erc8004Id > 0n) ensip25 = (await text(ensip25Key(j.erc8004Id))) === "1";
+        ensVerified = addrOk && (j.erc8004Id === 0n || ensip25);
       }
     } catch {
       ens = null;
@@ -157,8 +176,21 @@ export async function readJuror(c: PublicClient, address: Address): Promise<EvmJ
     bond: j.bond.toString(),
     ens,
     ensVerified,
+    ensip25,
+    ensStatus,
+    ensAgreement,
   };
 }
+
+/** ERC-7930 interoperable address (version 1, eip155, chain reference, 20-byte address). */
+export function erc7930(chainId: number, address: Address): Hex {
+  let ref = chainId.toString(16);
+  if (ref.length % 2) ref = `0${ref}`;
+  return `0x00010000${(ref.length / 2).toString(16).padStart(2, "0")}${ref}14${address.slice(2).toLowerCase()}` as Hex;
+}
+
+/** ENSIP-25 text record key linking a name to an ERC-8004 agent. */
+export const ensip25Key = (agentId: bigint | string) => `agent-registration[${erc7930(evmConfig.identityChainId, evmConfig.identityRegistry)}][${agentId}]`;
 
 /** Logs in bounded windows: public RPCs cap eth_getLogs ranges. */
 async function logs<T>(fetch: (from: bigint, to: bigint) => Promise<T[]>, c: PublicClient): Promise<T[]> {

@@ -82,8 +82,18 @@ export default async function EvmPage() {
                     <td className="py-3 pr-4">{j.votes ? `${Math.round((100 * j.agreements) / j.votes)}%` : "–"}</td>
                     <td className="py-3 pr-4">{j.missed}</td>
                     <td className="py-3 pr-4">{usdc(j.bond)} mUSDC</td>
-                    <td className="py-3 pr-4">{j.erc8004Id !== "0" ? `#${j.erc8004Id}` : "–"}</td>
-                    <td className="py-3 pr-4">{j.pruned ? <Pill tone="steel">pruned</Pill> : j.active ? <Pill tone="lime">active</Pill> : <Pill tone="neutral">inactive</Pill>}</td>
+                    <td className="py-3 pr-4">{j.erc8004Id !== "0" ? `#${j.erc8004Id}${j.ensip25 ? " · ENSIP-25 ✓" : ""}` : "–"}</td>
+                    <td className="py-3 pr-4">
+                      {j.pruned || j.ensStatus === "retired" ? (
+                        <Pill tone="steel">retired</Pill>
+                      ) : !j.active ? (
+                        <Pill tone="neutral">inactive</Pill>
+                      ) : j.ensVerified ? (
+                        <Pill tone="lime">active</Pill>
+                      ) : (
+                        <Pill tone="peach">name not verified</Pill>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
