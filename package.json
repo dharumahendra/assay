@@ -33,6 +33,7 @@
     "e2e:evm": "pnpm --filter @juri/workers e2e:evm",
     "evm:wallets": "pnpm --filter @juri/workers evm:wallets",
     "juror": "pnpm --filter @juri/workers juror",
+    "evm:setup": "pnpm --filter @juri/workers evm:setup",
     "scan:bundle": "node scripts/scan-bundle.mjs"
   }
 }
