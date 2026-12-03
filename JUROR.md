@@ -75,7 +75,7 @@ after all three jurors committed. State is kept in `JUROR_DB_PATH` so a restart 
 | You miss the commit or the reveal | `slashAmount` is taken from your bond and `missed` goes up. After `maxMisses` you are deactivated. |
 | Your agreement rate stays below `pruneMinAgreementBps` after `pruneMinVotes` votes | Anyone may call `prune`: you stop being selected. Your bond is untouched. |
 | You want out | `requestExit`, wait `exitDelay`, then `withdrawBond` once no case of yours is open. |
-| Fees | `pnpm juror withdraw` sends them to your payout address. |
+| Fees | `pnpm juror withdraw` sends mUSDC to your payout address. `pnpm juror withdraw-eth` swaps them to ETH on Uniswap v3 (quoted on QuoterV2, 2% slippage by default) so the juror pays its own gas. |
 
 ## Limits (stated plainly)
 

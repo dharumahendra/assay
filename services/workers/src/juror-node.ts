@@ -3,14 +3,14 @@ import { assayEvaluatorAbi, mockUsdcAbi } from "@juri/shared";
 import { liveProviderKind, makeProvider } from "@juri/jury";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createWalletClient, formatUnits, http, namehash, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, formatEther, formatUnits, http, namehash, parseAbi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { chainFor, evmChain, loadDeployment } from "./chain-evm.js";
 import { openDb, REPO_ROOT } from "./db/index.js";
 import { jsonLog, tick } from "./jury-runner.js";
 
 /**
- * pnpm juror [register|status|withdraw|run] — run ONE independent Assay juror on an EVM chain (JUROR.md).
+ * pnpm juror [register|status|withdraw|withdraw-eth|run] — run ONE independent Assay juror on an EVM chain (JUROR.md).
  *
  * You bring: a juror key (votes + withdraws; holds a little ETH for gas), optionally a separate operator key
  * (posts the bond; defaults to the juror key), and any OpenAI-compatible model endpoint.
@@ -86,7 +86,24 @@ async function main() {
     return;
   }
 
-  if (cmd !== "run") throw new Error(`unknown command ${cmd}: register | status | withdraw | run`);
+  if (cmd === "withdraw-eth") {
+    // Self-funding juror: fee USDC -> ETH through Uniswap (AssayEvaluator.withdrawAsETH), quoted on QuoterV2.
+    const amount = await read<bigint>("earned", [juror.address]);
+    if (amount === 0n) return console.log("  nothing to withdraw");
+    const quoter = (env.UNISWAP_QUOTER || "0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3") as Address; // QuoterV2, Sepolia
+    const weth = (env.WETH_ADDRESS || "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14") as Address;
+    const quoterAbi = parseAbi([
+      "function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96)) returns (uint256 amountOut, uint160, uint32, uint256)",
+    ]);
+    const { result } = await pub.simulateContract({ address: quoter, abi: quoterAbi, functionName: "quoteExactInputSingle", args: [{ tokenIn: d.feeToken, tokenOut: weth, amountIn: amount, fee: 3000, sqrtPriceLimitX96: 0n }] });
+    const slippageBps = BigInt(env.SLIPPAGE_BPS || 200);
+    const minOut = (result[0] * (10_000n - slippageBps)) / 10_000n;
+    console.log(`  ${formatUnits(amount, 6)} mUSDC → quoted ${formatEther(result[0])} ETH, minOut ${formatEther(minOut)}`);
+    await send(juror, d.assay, assayEvaluatorAbi, "withdrawAsETH", [minOut]);
+    return;
+  }
+
+  if (cmd !== "run") throw new Error(`unknown command ${cmd}: register | status | withdraw | withdraw-eth | run`);
   const j = await info();
   if (!j.active) throw new Error("juror is not registered or not active: pnpm juror register");
 
