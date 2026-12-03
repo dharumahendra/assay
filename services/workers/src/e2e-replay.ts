@@ -17,11 +17,11 @@ export interface ReplayCase {
  * handed to RecordedProvider. Everything else (criteria, deterministic facts, pre-scan, deliverable) must
  * match the recording byte for byte, otherwise RecordedProvider rejects it as recorded for a different prompt.
  *
- * The juror's label is the first part of its account ("v1.juri.sandbox" → "v1").
+ * The juror's label is the first part of its account ("v1.juri.sandbox" → "v1"); on EVM the juror is an address,
+ * so the caller passes the label explicitly.
  */
-export function replayProvider(recordedDir: string, cases: ReplayCase[], verifier: string): JudgeProvider {
+export function replayProvider(recordedDir: string, cases: ReplayCase[], verifier: string, label = verifier.split(".")[0]!): JudgeProvider {
   if (!cases.length) throw new Error("replay: no cases");
-  const label = verifier.split(".")[0]!;
   const recording = (caseId: string) => new RecordedProvider(join(recordedDir, caseId, `${label}.json`));
   const model = recording(cases[0]!.id).model;
   return {

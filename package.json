@@ -30,6 +30,7 @@
     "jury:demo": "pnpm --filter @juri/workers jury:demo",
     "eval": "pnpm --filter @juri/jury eval",
     "e2e": "pnpm --filter @juri/workers e2e",
+    "e2e:evm": "pnpm --filter @juri/workers e2e:evm",
     "scan:bundle": "node scripts/scan-bundle.mjs"
   }
 }
