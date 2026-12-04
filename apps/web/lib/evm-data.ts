@@ -3,7 +3,9 @@
  * too slow, show the committed snapshot (lib/evm-snapshot.json, written by scripts/evm-snapshot.ts) and say so on the
  * page. The snapshot is used only when it belongs to the configured deployment. "Verify against chain" always reads live.
  */
+import type { Address } from "viem";
 import snapshotJson from "./evm-snapshot.json";
+import { readLedger, reconcile } from "./ledger";
 import { evmClient, evmConfig, listCases, readCase, readJuror, readJurors, readTimeline, type CaseTimeline, type EvmCase, type EvmJuror } from "./evm";
 
 export type Source = { kind: "live" } | { kind: "snapshot"; block: number; takenAt: string };
@@ -50,16 +52,28 @@ export async function loadCase(id: number): Promise<{ ec: EvmCase; t: CaseTimeli
     return await live(async () => {
       const ec = await readCase(c, id);
       if (!ec) return null;
-      const [t, jurors] = await Promise.all([readTimeline(c, ec), Promise.all(ec.jury.map((a) => readJuror(c, a)))]);
+      const t = await readTimeline(c, ec);
+      // every juror who sat in any round (first jury, restart, appeal)
+      const seated = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))] as Address[];
+      const jurors = await Promise.all(seated.map((a) => readJuror(c, a)));
       return { ec, t, jurors, source: { kind: "live" } as Source };
     });
   } catch (e) {
     const ec = snapshotUsable() ? snapshot.cases.find((x) => x.id === id) : undefined;
     const t = snapshot.timelines[String(id)];
     if (!ec || !t) throw e;
-    const jurors = ec.jury
+    const jurors = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))]
       .map((a) => snapshot.jurors.find((j) => j.address.toLowerCase() === a.toLowerCase()))
       .filter((j): j is EvmJuror => !!j);
     return { ec, t, jurors, source: snapSource() };
   }
+}
+
+/** Ledger and reconciliation (PRD-v2 F3). Live only: a balance check against a stale snapshot would prove nothing. */
+export async function loadLedger() {
+  const c = evmClient();
+  return live(async () => {
+    const [{ entries, balance }, cases, jurors] = await Promise.all([readLedger(c), listCases(c, 1000), readJurors(c)]);
+    return { entries, balance, cases, jurors, check: reconcile(entries, cases, jurors, balance) };
+  });
 }

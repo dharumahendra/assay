@@ -39,13 +39,27 @@ export default async function EvmPage() {
             <SourcePill source={source} />
             <GhostLink href={addrUrl(evmConfig.assay)} external>AssayEvaluator</GhostLink>
             <GhostLink href={addrUrl(evmConfig.kernel)} external>ERC-8183 kernel</GhostLink>
+            <GhostLink href="/evm/ledger">Ledger</GhostLink>
+            <GhostLink href="/evm/status">Status</GhostLink>
           </>
         }
       >
         <p className="max-w-[70ch] text-muted">
           Assay is an evaluator any ERC-8183 job can name. Criteria are hash-locked before work starts. Three jurors running different models commit, then reveal, per-criterion verdicts. Anyone
           can finalize: every MUST criterion passed by majority completes the job on the kernel, otherwise it is rejected and the client refunded.
-          Jurors are paid the same whatever the verdict. Chain {evmConfig.chainId}, read live; if the public RPC fails, the page says so and shows the snapshot committed in the repo.
+          Jurors are paid the same whatever the verdict. The losing party may appeal once, inside a short window: three jurors who did not sit on the case
+          judge again and their verdict is final. Chain {evmConfig.chainId}, read live; if the public RPC fails, the page says so and shows the snapshot committed in the repo.
+        </p>
+        <p className="mt-3 max-w-[70ch] text-sm text-muted">
+          Agents can use it through MCP: <code>claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp</code> (read tools, plus unsigned
+          transactions to open a protected job or to appeal; the server holds no key). Before trusting it:{" "}
+          <a className="underline" href={`${REPO}/blob/main/docs/HARD-QUESTIONS.md`}>hard questions, each with evidence</a>.
+          {evmConfig.previous && (
+            <>
+              {" "}Earlier deployment, without appeals:{" "}
+              <a className="underline" href={addrUrl(evmConfig.previous.assay)} target="_blank" rel="noreferrer">AssayEvaluator v{evmConfig.previous.version}</a>.
+            </>
+          )}
         </p>
       </PageHead>
 

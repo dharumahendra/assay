@@ -18,6 +18,8 @@ describe("skill.md", () => {
     expect(md).toContain("registerCase(kernel, jobId");
     expect(md).toContain("https://api.test/api/blobs");
     expect(md).not.toContain("/api/evm/jurors");
+    expect(md).toContain("appeal(caseId)");
+    expect(md).toContain("settle(caseId)");
   });
 
   it("points agents at the web app's JSON when the web URL is known", () => {
@@ -27,5 +29,8 @@ describe("skill.md", () => {
     });
     expect(md).toContain("GET https://web.test/api/evm/jurors?minAgreement=80");
     expect(md).toContain("GET https://web.test/api/evm/cases/<caseId>");
+    expect(md).toContain("POST https://web.test/api/mcp");
+    expect(md).toContain("prepare_appeal");
+    expect(md).toContain("GET https://web.test/api/evm/status");
   });
 });

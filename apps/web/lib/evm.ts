@@ -1,18 +1,26 @@
 /**
  * Read-only access to Assay on Ethereum (AssayEvaluator + ERC-8183 kernel), shared by server pages and the
- * browser-side "Verify against chain". Nothing is hard-coded: addresses come from public env vars that mirror
- * contracts/evm/deployments/<chainId>.json. No keys are used here.
+ * browser-side "Verify against chain". No keys are used here. Addresses: on Sepolia, lib/evm-deployment.json, a copy
+ * of contracts/evm/deployments/11155111.json kept equal by a test (so a redeploy reaches the site with the commit, not
+ * with a dashboard setting); on any other chain (anvil, a fork), the NEXT_PUBLIC_* env vars.
  */
 import { agenticCommerceAbi, assayEvaluatorAbi, buildReasonHash, ERC8183_JOB_STATUS, EVM_CASE_STATUS } from "@juri/shared/evm";
 import { createPublicClient, defineChain, http, namehash, type Address, type Hex, type PublicClient } from "viem";
 import { sepolia } from "viem/chains";
+import deployment from "./evm-deployment.json";
+
+const CHAIN_ID = Number(process.env.NEXT_PUBLIC_EVM_CHAIN_ID || 11155111);
+const fromFile = CHAIN_ID === deployment.chainId;
 
 export const evmConfig = {
-  chainId: Number(process.env.NEXT_PUBLIC_EVM_CHAIN_ID || 11155111),
+  chainId: CHAIN_ID,
   rpcUrl: process.env.NEXT_PUBLIC_EVM_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
-  assay: (process.env.NEXT_PUBLIC_ASSAY_ADDRESS || "") as Address,
-  kernel: (process.env.NEXT_PUBLIC_KERNEL_ADDRESS || "") as Address,
-  deployBlock: BigInt(process.env.NEXT_PUBLIC_EVM_DEPLOY_BLOCK || 0),
+  assay: (fromFile ? deployment.assay : process.env.NEXT_PUBLIC_ASSAY_ADDRESS || "") as Address,
+  kernel: (fromFile ? deployment.kernel : process.env.NEXT_PUBLIC_KERNEL_ADDRESS || "") as Address,
+  deployBlock: BigInt(fromFile ? deployment.deployBlock : process.env.NEXT_PUBLIC_EVM_DEPLOY_BLOCK || 0),
+  /** the earlier AssayEvaluator on this chain (v1, no appeals), linked from the pages */
+  previous: fromFile ? (deployment.previous as { version: number; assay: Address; deployBlock: number; note: string }) : null,
+  feeToken: (fromFile ? deployment.feeToken : process.env.NEXT_PUBLIC_FEE_TOKEN || "") as Address,
   explorer: process.env.NEXT_PUBLIC_EVM_EXPLORER || "https://sepolia.etherscan.io",
   // ENSv2 Universal Resolver (same address on mainnet and Sepolia; also valid on a Sepolia fork).
   ensUniversalResolver: (process.env.NEXT_PUBLIC_ENS_UNIVERSAL_RESOLVER || "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe") as Address,
@@ -55,6 +63,23 @@ export interface EvmCase {
   commitDeadline: number;
   revealDeadline: number;
   jury: Address[];
+  /** v2 appeal state; null when the case was registered with appeals off */
+  appeal: EvmAppeal | null;
+}
+
+export interface EvmAppeal {
+  fee: string;
+  window: number;
+  /** unix seconds of the first decision (0 = none yet) */
+  decidedAt: number;
+  decidedPass: boolean;
+  decidedRound: number;
+  /** round of the appeal jury (0 = not appealed) */
+  appealRound: number;
+  overturned: boolean;
+  appellant: Address | null;
+  /** decidedAt + window: until then the losing party may appeal; after it anyone may settle */
+  deadline: number;
 }
 
 export interface EvmJuror {
@@ -85,16 +110,20 @@ type RawCase = {
   kernel: Address; jobId: bigint; client: Address; provider: Address; criteriaHash: Hex; status: number; round: number;
   independent: boolean; commits: number; reveals: number; commitDeadline: bigint; revealDeadline: bigint; juryFee: bigint;
 };
+type RawAppeal = {
+  fee: bigint; window: number; decidedAt: bigint; decidedPass: boolean; decidedRound: number; appealRound: number; overturned: boolean; appellant: Address;
+};
 
 export async function readCase(c: PublicClient, id: number): Promise<EvmCase | null> {
   const a = { address: evmConfig.assay, abi: assayEvaluatorAbi } as const;
   const raw = (await c.readContract({ ...a, functionName: "getCase", args: [BigInt(id)] })) as RawCase;
   if (raw.status === 0) return null;
-  const [kinds, uri, jury, job] = await Promise.all([
+  const [kinds, uri, jury, job, ap] = await Promise.all([
     c.readContract({ ...a, functionName: "getKinds", args: [BigInt(id)] }) as Promise<readonly number[]>,
     c.readContract({ ...a, functionName: "criteriaURI", args: [BigInt(id)] }) as Promise<string>,
     c.readContract({ ...a, functionName: "getJury", args: [BigInt(id)] }) as Promise<readonly Address[]>,
     c.readContract({ address: raw.kernel, abi: agenticCommerceAbi, functionName: "getJob", args: [raw.jobId] }) as Promise<{ budget: bigint; status: number }>,
+    c.readContract({ ...a, functionName: "getAppeal", args: [BigInt(id)] }) as Promise<RawAppeal>,
   ]);
   return {
     id,
@@ -116,6 +145,20 @@ export async function readCase(c: PublicClient, id: number): Promise<EvmCase | n
     commitDeadline: Number(raw.commitDeadline),
     revealDeadline: Number(raw.revealDeadline),
     jury: jury.filter((x) => x !== ZERO_ADDR),
+    appeal:
+      ap.window === 0
+        ? null
+        : {
+            fee: ap.fee.toString(),
+            window: ap.window,
+            decidedAt: Number(ap.decidedAt),
+            decidedPass: ap.decidedPass,
+            decidedRound: ap.decidedRound,
+            appealRound: ap.appealRound,
+            overturned: ap.overturned,
+            appellant: ap.appellant === ZERO_ADDR ? null : ap.appellant,
+            deadline: ap.decidedAt ? Number(ap.decidedAt) + ap.window : 0,
+          },
   };
 }
 
@@ -198,7 +241,7 @@ export const ensip25Key = (agentId: bigint | string) => `agent-registration[${er
  * rejects a numeric toBlock above its own head ("block range extends beyond current head"). One retry per window
  * covers the other transient public-RPC errors.
  */
-async function logs<T>(fetch: (from: bigint, to: bigint | "latest") => Promise<T[]>, c: PublicClient): Promise<T[]> {
+export async function logsInWindows<T>(fetch: (from: bigint, to: bigint | "latest") => Promise<T[]>, c: PublicClient): Promise<T[]> {
   const latest = await c.getBlockNumber();
   const step = 49_000n;
   const out: T[] = [];
@@ -223,23 +266,44 @@ export interface CaseTimeline {
   settled: { status: number; result: number[]; reasonHash: Hex; tx: Hex } | null;
   kernelReason: { kind: "Completed" | "Rejected"; reason: Hex; tx: Hex } | null;
   registeredTx: Hex | null;
+  /** one entry per jury drawn (first jury, restart, appeal), in order */
+  juries: { round: number; jurors: Address[]; independent: boolean; tx: Hex }[];
+  /** v2: the first majority, before the appeal window (CaseDecided) */
+  decided: { round: number; pass: boolean; result: number[]; reasonHash: Hex; appealDeadline: number; tx: Hex } | null;
+  appealed: { appellant: Address; round: number; fee: string; tx: Hex } | null;
+  appealResolved: { overturned: boolean; noQuorum: boolean; tx: Hex } | null;
+  /** money moved by AssayEvaluator for this case (ledger) */
+  feesEarned: { juror: Address; amount: string; tx: Hex }[];
+  slashes: { juror: Address; amount: string; tx: Hex }[];
 }
+
+type Log = { args: Record<string, unknown>; transactionHash: Hex };
 
 export async function readTimeline(c: PublicClient, ec: EvmCase): Promise<CaseTimeline> {
   const caseId = BigInt(ec.id);
   const jobId = BigInt(ec.jobId);
   const ev = (eventName: string, address: Address, abi: readonly unknown[], args: Record<string, unknown>) =>
-    logs((fromBlock, toBlock) => c.getContractEvents({ address, abi, eventName, args, fromBlock, toBlock } as never) as Promise<{ args: Record<string, unknown>; transactionHash: Hex }[]>, c);
-  const [reg, com, rev, set, done, rej] = await Promise.all([
-    ev("CaseRegistered", evmConfig.assay, assayEvaluatorAbi, { caseId }),
-    ev("VoteCommitted", evmConfig.assay, assayEvaluatorAbi, { caseId }),
-    ev("VoteRevealed", evmConfig.assay, assayEvaluatorAbi, { caseId }),
-    ev("CaseSettled", evmConfig.assay, assayEvaluatorAbi, { caseId }),
+    logsInWindows((fromBlock, toBlock) => c.getContractEvents({ address, abi, eventName, args, fromBlock, toBlock } as never) as Promise<Log[]>, c);
+  const A = (name: string) => ev(name, evmConfig.assay, assayEvaluatorAbi, { caseId });
+  const [reg, com, rev, set, done, rej, sel, dec, apl, res, fee, sla] = await Promise.all([
+    A("CaseRegistered"),
+    A("VoteCommitted"),
+    A("VoteRevealed"),
+    A("CaseSettled"),
     ev("JobCompleted", ec.kernel, agenticCommerceAbi, { jobId }),
     ev("JobRejected", ec.kernel, agenticCommerceAbi, { jobId }),
+    A("JurySelected"),
+    A("CaseDecided"),
+    A("CaseAppealed"),
+    A("AppealResolved"),
+    A("FeeEarned"),
+    A("JurorSlashed"),
   ]);
   const s = set.at(-1);
   const k = done.at(-1) ? { kind: "Completed" as const, l: done.at(-1)! } : rej.at(-1) ? { kind: "Rejected" as const, l: rej.at(-1)! } : null;
+  const d = dec.at(-1);
+  const ap = apl.at(-1);
+  const rs = res.at(-1);
   return {
     registeredTx: reg[0]?.transactionHash ?? null,
     commits: com.map((l) => ({ juror: l.args.juror as Address, round: Number(l.args.round), tx: l.transactionHash })),
@@ -255,17 +319,36 @@ export async function readTimeline(c: PublicClient, ec: EvmCase): Promise<CaseTi
     })),
     settled: s ? { status: Number(s.args.status), result: [...(s.args.result as readonly number[])], reasonHash: s.args.reasonHash as Hex, tx: s.transactionHash } : null,
     kernelReason: k ? { kind: k.kind, reason: k.l.args.reason as Hex, tx: k.l.transactionHash } : null,
+    juries: sel.map((l) => ({ round: Number(l.args.round), jurors: [...(l.args.jurors as readonly Address[])], independent: l.args.independent as boolean, tx: l.transactionHash })),
+    decided: d
+      ? { round: Number(d.args.round), pass: d.args.pass as boolean, result: [...(d.args.result as readonly number[])], reasonHash: d.args.reasonHash as Hex, appealDeadline: Number(d.args.appealDeadline), tx: d.transactionHash }
+      : null,
+    appealed: ap ? { appellant: ap.args.appellant as Address, round: Number(ap.args.round), fee: String(ap.args.fee), tx: ap.transactionHash } : null,
+    appealResolved: rs ? { overturned: rs.args.overturned as boolean, noQuorum: rs.args.noQuorum as boolean, tx: rs.transactionHash } : null,
+    feesEarned: fee.map((l) => ({ juror: l.args.juror as Address, amount: String(l.args.amount), tx: l.transactionHash })),
+    slashes: sla.map((l) => ({ juror: l.args.juror as Address, amount: String(l.args.amount), tx: l.transactionHash })),
   };
 }
 
 /**
- * Recompute what finalize() must have passed to the kernel, from public reveal events alone:
+ * The round whose votes decide the case: the appeal jury if it reached a majority; otherwise the round that made the
+ * first decision (also when an appeal jury formed no quorum and the first decision stood); otherwise the current round.
+ */
+export function decidingRound(ec: EvmCase, t: CaseTimeline): number {
+  if (t.appealed && !t.appealResolved?.noQuorum && t.reveals.filter((r) => r.round === t.appealed!.round).length >= 2) return t.appealed.round;
+  if (t.decided) return t.decided.round;
+  return ec.round;
+}
+
+/**
+ * Recompute what the contract must have passed to the kernel, from public reveal events alone:
  * per criterion PASS iff #PASS ≥ 2; reasonHash = keccak256(abi.encode(caseId, result, evidence[3], attestation[3])) in jury order.
  */
 export function recomputeVerdict(ec: EvmCase, t: CaseTimeline) {
-  const round = ec.round;
+  const round = decidingRound(ec, t);
+  const jury = t.juries.filter((j) => j.round === round).at(-1)?.jurors ?? ec.jury;
   const byJuror = new Map(t.reveals.filter((r) => r.round === round).map((r) => [r.juror.toLowerCase(), r]));
-  const ordered = ec.jury.map((j) => byJuror.get(j.toLowerCase()));
+  const ordered = jury.map((j) => byJuror.get(j.toLowerCase()));
   const result = ec.kinds.map((_, i) => (ordered.filter((r) => r?.verdicts[i] === 1).length >= 2 ? 1 : 0));
   const mustOk = ec.kinds.every((k, i) => k !== 0 || result[i] === 1);
   const reasonHash = buildReasonHash(
@@ -274,5 +357,5 @@ export function recomputeVerdict(ec: EvmCase, t: CaseTimeline) {
     ordered.map((r) => r?.evidenceHash ?? ZERO32),
     ordered.map((r) => r?.attestationHash ?? ZERO32),
   );
-  return { result, expected: mustOk ? ("Completed" as const) : ("Rejected" as const), reasonHash };
+  return { round, result, expected: mustOk ? ("Completed" as const) : ("Rejected" as const), reasonHash };
 }

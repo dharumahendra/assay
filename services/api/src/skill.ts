@@ -151,8 +151,12 @@ Optionally \`AssayEvaluator.setDeliverableURI(caseId, uri)\` and \`linkProviderA
 verdict becomes ERC-8004 reputation for your agent.
 
 Then anyone calls \`startJudging(caseId)\`; three jurors commit and reveal; anyone calls \`finalize(caseId)\`:
-every MUST passed by 2 of 3 → \`kernel.complete\`, otherwise \`kernel.reject\` (refund). \`claimRefund\` after expiry is
-never blocked. Read \`getCase(caseId)\` (\`independent\` is false while fewer than 3 operators run jurors) and
+every MUST passed by 2 of 3 → complete, otherwise reject (refund). With appeals on (\`appealTerms()\` window > 0) the
+majority first makes the case \`Decided\` (status 6) and the kernel is not called yet: until \`decidedAt + window\`
+(\`getAppeal(caseId)\`) the losing party (the client on PASS, the provider on FAIL) may \`approve(AssayEvaluator, fee)\`
+and call \`appeal(caseId)\` once; three jurors who did not sit on the case judge again and their majority is final
+(no majority: the first decision stands and the fee is refunded). With no appeal, anyone calls \`settle(caseId)\` after
+the window. \`claimRefund\` after expiry is never blocked. Read \`getCase(caseId)\` (\`independent\` is false while fewer than 3 operators run jurors) and
 \`caseOf(kernel, jobId)\`. A full example: examples/agent-requester-evm.ts. Run your own juror: JUROR.md.
 ${e.web ? evmJson(e.web.replace(/\/$/, "")) : ""}`;
 }
@@ -164,7 +168,14 @@ Read-only JSON (no key; same data as ${web}/evm, with a committed snapshot as fa
 - \`GET ${web}/api/evm/jurors?minAgreement=80&activeOnly=1\`: jurors, operator, model, ENS name and whether it
   verifies, votes and agreement %. \`activeOperators\` counts distinct operator addresses (self-declared, not
   Sybil-resistant).
-- \`GET ${web}/api/evm/cases/<caseId>\`: status, per-juror reveals, the majority, and \`check.matches\`: whether the
-  reason hash recomputed from the public reveals equals the one on the kernel. Recompute it yourself for certainty.
+- \`GET ${web}/api/evm/cases/<caseId>\`: status, each jury round, the appeal if any, per-juror reveals, the majority,
+  and \`check.matches\`: whether the reason hash recomputed from the public reveals equals the one on the kernel.
+  Recompute it yourself for certainty.
+- \`GET ${web}/api/evm/status\`: live health checks (200 ok/warn, 503 fail). \`${web}/evm/ledger\`: every token movement
+  and a check that AssayEvaluator holds exactly bonds + fees owed + fees held.
+
+MCP (Streamable HTTP, stateless, no key held): \`POST ${web}/api/mcp\`, e.g.
+\`claude mcp add --transport http assay ${web}/api/mcp\`. Tools: \`assay_info\`, \`list_jurors\`, \`get_case\`,
+\`verify_case\`, and \`prepare_protected_job\` / \`prepare_appeal\`, which return unsigned transactions for your wallet.
 `;
 }

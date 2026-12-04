@@ -6,7 +6,7 @@ export const REPO = "https://github.com/dharumahendra/assay";
 export const usdc = (raw: string) => (Number(raw) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export function StatusPill({ status }: { status: EvmCase["status"] }) {
-  const tone = status === "Completed" ? "lime" : status === "Rejected" ? "salmon" : status === "Committing" ? "sky" : status === "Voided" ? "steel" : "neutral";
+  const tone = status === "Completed" ? "lime" : status === "Rejected" ? "salmon" : status === "Committing" ? "sky" : status === "Voided" ? "steel" : status === "Decided" ? "peach" : "neutral";
   return <Pill tone={tone}>{status}</Pill>;
 }
 
@@ -46,6 +46,7 @@ export const OUTCOMES = [
   { status: "Completed", tone: "lime", what: "Every MUST criterion passed by 2 of 3.", money: "Provider is paid the escrow. Jurors who revealed split the jury fee." },
   { status: "Rejected", tone: "salmon", what: "A MUST criterion failed (or was UNSURE) by majority.", money: "Client gets the escrow back. Jurors who revealed split the jury fee: the same pay as for Completed." },
   { status: "No quorum", tone: "peach", what: "Fewer than 2 jurors revealed, twice (one restart with a fresh jury).", money: "Client gets the escrow and the jury fee back. No-show jurors lose part of their bond. The provider is not paid (a known limit)." },
+  { status: "Decided", tone: "peach", what: "A majority was reached; the appeal window is open (v2).", money: "Nothing moves on the kernel yet. Jurors are already paid. The losing party may pay the appeal fee to have three other jurors judge once; otherwise anyone settles after the window." },
   { status: "Voided", tone: "steel", what: "The job ended on the kernel first (expired and refunded, or rejected before funding).", money: "Client keeps or gets back the escrow through the kernel. Unearned jury fee goes back to the client." },
 ] as const;
 

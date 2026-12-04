@@ -23,9 +23,20 @@ export function VerifyAgainstChain({ caseId }: { caseId: number }) {
       const t = await readTimeline(c, ec);
       const v = recomputeVerdict(ec, t);
       const lines: { ok: boolean | null; text: string; href?: string }[] = [];
-      lines.push({ ok: null, text: `read ${t.reveals.filter((r) => r.round === ec.round).length} reveal events for round ${ec.round} from chain ${c.chain?.id}` });
+      const which = t.appealed && v.round === t.appealed.round ? " (the appeal jury)" : t.appealed ? " (the first jury: the appeal formed no quorum)" : "";
+      lines.push({ ok: null, text: `read ${t.reveals.filter((r) => r.round === v.round).length} reveal events for round ${v.round}${which} from chain ${c.chain?.id}` });
       lines.push({ ok: null, text: `majority per criterion (PASS needs 2 of 3): [${v.result.join(", ")}] → expected kernel outcome ${v.expected}` });
       if (!t.kernelReason) {
+        // v2: decided but still inside the appeal window: check the decision the contract recorded instead
+        if (ec.status === "Decided" && t.decided) {
+          const passOk = t.decided.pass === (v.expected === "Completed");
+          const hashOk = t.decided.reasonHash.toLowerCase() === v.reasonHash.toLowerCase();
+          lines.push({ ok: passOk, text: `contract decided ${t.decided.pass ? "PASS" : "FAIL"} (appeal window open until ${new Date(t.decided.appealDeadline * 1000).toISOString().slice(11, 19)} UTC)`, href: txUrl(t.decided.tx) });
+          lines.push({ ok: hashOk, text: `recorded reason ${t.decided.reasonHash.slice(0, 18)}… ${hashOk ? "=" : "≠"} recomputed ${v.reasonHash.slice(0, 18)}…` });
+          lines.push({ ok: null, text: `kernel job #${ec.jobId} is ${ec.jobStatus}: it settles after the window, or after an appeal` });
+          setOut({ state: "done", ok: passOk && hashOk, lines });
+          return;
+        }
         lines.push({ ok: null, text: `kernel job #${ec.jobId} is ${ec.jobStatus}: not settled by the jury yet` });
         setOut({ state: "done", ok: false, lines });
         return;
@@ -61,7 +72,7 @@ export function VerifyAgainstChain({ caseId }: { caseId: number }) {
               {l.href ? <a className="underline" href={l.href} target="_blank" rel="noreferrer">{l.text}</a> : l.text}
             </p>
           ))}
-          <p className="pt-2 font-semibold">{out.ok ? "The settlement matches the public votes." : "Not verified."}</p>
+          <p className="pt-2 font-semibold">{out.ok ? (out.lines.some((l) => l.text.startsWith("contract decided")) ? "The decision matches the public votes." : "The settlement matches the public votes.") : "Not verified."}</p>
         </div>
       )}
     </div>
