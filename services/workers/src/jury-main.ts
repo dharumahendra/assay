@@ -8,7 +8,7 @@ import { jsonLog, providerResolver, tick, VERIFIER_GAS_TGAS, type Chain } from "
 import { accountWithKey, call, CONTRACT, explorerTx, keeperSecret, NETWORK, secretFor, view, viewer } from "./near.js";
 import { createPublicClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { evmChain, jurorKeys, loadDeployment, type EvmChain } from "./chain-evm.js";
+import { evmChain, evmModelsEnv, jurorKeys, loadDeployment, type EvmChain } from "./chain-evm.js";
 
 /**
  * pnpm jury [--once] [--interval 5000]
@@ -79,7 +79,7 @@ async function main() {
   const target = (process.env.JURY_CHAIN ?? "near").toLowerCase();
   const evm = target === "near" ? null : await evmLiveChain(target);
   const chain: Chain = evm ?? (await liveChain());
-  const byLabel = providerResolver();
+  const byLabel = providerResolver(evm ? evmModelsEnv() : process.env);
   const providerFor = evm ? (v: string) => byLabel(evm.labelOf(v) ?? v) : byLabel;
   const kind = liveProviderKind() ?? "rules (no LLM key: offline juror, not attested)";
   if (evm) console.log(`jury runner · ${target} (chain ${evm.deployment.chainId}) · AssayEvaluator ${evm.deployment.assay} · provider ${kind}`);

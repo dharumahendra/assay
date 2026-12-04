@@ -12,7 +12,8 @@
  *   --expires <secs>         job expiry (default 86400)
  *   --no-hook                do not attach the SpecLock hook (fund() would then not check the criteria lock)
  *   --deliverable <file>     demo only: also act as the provider (EVM_PROVIDER_KEY) - set budget, upload, submit
- *   --wait                   follow the jury until the case settles
+ *   --wait                   follow the jury until the case settles (after the appeal window, or after an appeal)
+ *   --until-decided          with --wait: stop at the first decision (Decided), e.g. to appeal it
  *   --dry-run                stop before any transaction
  *
  * Flow (ERC-8183 + Assay):
@@ -65,7 +66,7 @@ const erc20Abi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
   "function faucet()",
 ]);
-const CASE_STATUS = ["None", "Registered", "Committing", "Completed", "Rejected", "Voided"];
+const CASE_STATUS = ["None", "Registered", "Committing", "Completed", "Rejected", "Voided", "Decided"];
 const JOB_STATUS = ["Open", "Funded", "Submitted", "Completed", "Rejected", "Expired"];
 
 interface Criterion { id: string; text: string; kind: "MUST" | "SHOULD"; method: string }
@@ -129,8 +130,12 @@ async function main() {
 
   const client = privateKeyToAccount((process.env.EVM_CLIENT_KEY ?? "") as Hex);
   const w = createWalletClient({ account: client, chain: { ...sepolia, id: chainId }, transport: viemHttp(RPC) });
+  // Gas estimate + 50%: on Sepolia an estimate for fund() through the SpecLock hook came out short and the tx ran out of
+  // gas inside the hook call (4 Dec 2026, tx 0x6516d0f5…); a nested call only gets 63/64 of what is left.
+  const withGas = async <R extends object>(req: R, from: Address) =>
+    ({ ...req, gas: ((await pub.estimateContractGas({ ...(req as object), account: from } as never)) * 3n) / 2n }) as R;
   const tx = async (label: string, req: Parameters<typeof w.writeContract>[0]) => {
-    const hash = await w.writeContract(req);
+    const hash = await w.writeContract(await withGas(req, client.address));
     const r = await pub.waitForTransactionReceipt({ hash });
     if (r.status !== "success") throw new Error(`${label} reverted: ${hash}`);
     console.log(`   ${label.padEnd(14)} ${hash}`);
@@ -160,7 +165,7 @@ async function main() {
     if (prov.address.toLowerCase() !== provider.toLowerCase()) throw new Error("EVM_PROVIDER_KEY is not --provider");
     const pw = createWalletClient({ account: prov, chain: { ...sepolia, id: chainId }, transport: viemHttp(RPC) });
     const ptx = async (label: string, req: Parameters<typeof pw.writeContract>[0]) => {
-      const hash = await pw.writeContract(req);
+      const hash = await pw.writeContract(await withGas(req, prov.address));
       await pub.waitForTransactionReceipt({ hash });
       console.log(`   ${label.padEnd(14)} ${hash} (provider)`);
     };
@@ -180,7 +185,9 @@ async function main() {
     const j = await pub.readContract({ address: A.kernel, abi: kernelAbi, functionName: "getJob", args: [jobId] });
     const s = `case ${CASE_STATUS[c.status]} (commits ${c.commits}, reveals ${c.reveals}, independent ${c.independent}) · job ${JOB_STATUS[j.status]}`;
     if (s !== last) console.log(`   ${new Date().toISOString()} ${(last = s)}`);
-    if (c.status >= 3) break;
+    // 6 = Decided (v2): majority reached, appeal window open; the loser may appeal(caseId), anyone may settle(caseId) after
+    if (c.status >= 3 && c.status <= 5) break;
+    if (c.status === 6 && flag("until-decided")) break;
     await new Promise((r) => setTimeout(r, 10_000));
   }
 }

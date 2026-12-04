@@ -175,6 +175,37 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
+    "name": "appeal",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "appealTerms",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "fee",
+        "type": "uint96",
+        "internalType": "uint96"
+      },
+      {
+        "name": "window",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "caseCount",
     "inputs": [],
     "outputs": [
@@ -336,30 +367,6 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
-    "name": "excluded",
-    "inputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "feeSwapper",
     "inputs": [],
     "outputs": [
@@ -396,6 +403,67 @@ export const assayEvaluatorAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "getAppeal",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct AssayEvaluator.Appeal",
+        "components": [
+          {
+            "name": "fee",
+            "type": "uint96",
+            "internalType": "uint96"
+          },
+          {
+            "name": "window",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "decidedAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "decidedPass",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "decidedRound",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "appealRound",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "overturned",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "appellant",
+            "type": "address",
+            "internalType": "address"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -711,38 +779,6 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
-    "name": "jurorCount",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "jurorList",
-    "inputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "linkProviderAgent",
     "inputs": [
       {
@@ -1033,6 +1069,24 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "function",
+    "name": "setAppealTerms",
+    "inputs": [
+      {
+        "name": "fee",
+        "type": "uint96",
+        "internalType": "uint96"
+      },
+      {
+        "name": "window",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setDeliverableURI",
     "inputs": [
       {
@@ -1148,6 +1202,19 @@ export const assayEvaluatorAbi = [
         "name": "t",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "settle",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
@@ -1281,6 +1348,124 @@ export const assayEvaluatorAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "AppealResolved",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "overturned",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      },
+      {
+        "name": "noQuorum",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "AppealTermsUpdated",
+    "inputs": [
+      {
+        "name": "fee",
+        "type": "uint96",
+        "indexed": false,
+        "internalType": "uint96"
+      },
+      {
+        "name": "window",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "CaseAppealed",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "appellant",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "round",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "fee",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "CaseDecided",
+    "inputs": [
+      {
+        "name": "caseId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "round",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "pass",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      },
+      {
+        "name": "result",
+        "type": "uint8[]",
+        "indexed": false,
+        "internalType": "uint8[]"
+      },
+      {
+        "name": "reasonHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "appealDeadline",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "event",
@@ -2055,6 +2240,11 @@ export const assayEvaluatorAbi = [
   },
   {
     "type": "error",
+    "name": "AppealClosed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "BadKinds",
     "inputs": []
   },
@@ -2147,6 +2337,11 @@ export const assayEvaluatorAbi = [
   {
     "type": "error",
     "name": "NotJuror",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotLosingParty",
     "inputs": []
   },
   {

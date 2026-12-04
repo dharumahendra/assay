@@ -20,11 +20,11 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { packetToBytes } from "viem/ens";
-import { chainFor, jurorKeys, loadDeployment } from "./chain-evm.js";
+import { chainFor, evmModelsEnv, jurorKeys, loadDeployment } from "./chain-evm.js";
 import { REPO_ROOT } from "./db/index.js";
 
 /**
- * pnpm jury:ens <parent | spawn <label> | agreement <label> | prune <label> | status>
+ * pnpm jury:ens <parent | spawn <label> | endpoints | agreement <label> | prune <label> | status>
  *
  * The jury as a fleet of agents under one ENSv2 name (Sepolia): `assayjury.eth` owns a UserRegistry, and each juror is
  * `<label>.assayjury.eth` with its own PermissionedResolver. Records per juror:
@@ -183,7 +183,7 @@ async function spawn(label: string) {
   const d = loadDeployment(chainId);
   const juror = j.account;
   const full = `${label}.${s.parent}`;
-  const model = String(JSON.parse(env.VERIFIER_MODELS_JSON || "{}")[label] ?? DEFAULT_VERIFIER_MODELS[label] ?? "rules");
+  const model = String(JSON.parse(evmModelsEnv(env).VERIFIER_MODELS_JSON!)[label] ?? DEFAULT_VERIFIER_MODELS[label] ?? "rules");
   console.log(`spawning ${full} → ${juror.address} (model ${model})`);
 
   // 1. ERC-8004 identity, owned by the juror key itself.
@@ -264,6 +264,26 @@ async function spawn(label: string) {
   save(s);
 }
 
+/**
+ * The jury as a whole on the parent name (ENSIP-26): how an agent reaches it. `agent-endpoint[mcp]` is the MCP server
+ * (Streamable HTTP, read-only tools + unsigned transactions), `agent-endpoint[web]` the case pages, and
+ * `assay.evaluator` the AssayEvaluator address on this chain, so an agent can go from the name to the contract.
+ */
+async function endpoints() {
+  const s = load();
+  if (!s) throw new Error("run `pnpm jury:ens parent` first");
+  const d = loadDeployment(chainId);
+  const n = dns(s.parent);
+  const texts: [string, string][] = [
+    ["agent-context", `Assay: an AI jury any ERC-8183 job can name as its evaluator. Three jurors (different models) judge by commit-reveal majority; the losing party may appeal once to three other jurors. Contract: AssayEvaluator ${d.assay} on chain ${chainId}. Jurors are subnames of this name.`],
+    ["agent-endpoint[mcp]", `${web}/api/mcp`],
+    ["agent-endpoint[web]", `${web}/evm`],
+    ["assay.evaluator", `eip155:${chainId}:${d.assay}`],
+  ];
+  const r = await send(operator, s.resolver, resolverAbi, "multicall", [texts.map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [n, k, v] }))]);
+  console.log(`${s.parent}: ${texts.map(([k, v]) => `${k}=${v.length > 60 ? `${v.slice(0, 57)}...` : v}`).join(" · ")} · ${r.hash}`);
+}
+
 /** The juror key refreshes its own assay.agreement from on-chain stats (the only record EAC lets it write). */
 async function agreement(label: string) {
   const s = load();
@@ -299,7 +319,8 @@ async function status() {
   if (!s) return console.log("no ENS state");
   const ens = { ...pub, chain: { ...chain, contracts: { ensUniversalResolver: { address: ENS.universalResolver } } } };
   const c = createPublicClient({ chain: ens.chain, transport: http(rpc) });
-  console.log(`${s.parent} → ${await c.getEnsAddress({ name: s.parent }).catch(() => "?")}`);
+  const top = await Promise.all(["agent-endpoint[mcp]", "assay.evaluator"].map((key) => c.getEnsText({ name: s.parent, key }).catch(() => null)));
+  console.log(`${s.parent} → ${await c.getEnsAddress({ name: s.parent }).catch(() => "?")} agent-endpoint[mcp]=${top[0]} assay.evaluator=${top[1]}`);
   for (const [label, je] of Object.entries(s.jurors)) {
     const fwd = await c.getEnsAddress({ name: je.name }).catch(() => null);
     const rev = await c.getEnsName({ address: je.address }).catch(() => null);
@@ -315,4 +336,5 @@ else if (cmd === "spawn" && arg) for (const l of arg === "all" ? jurorKeys().map
 else if (cmd === "agreement" && arg) await agreement(arg);
 else if (cmd === "prune" && arg) await prune(arg);
 else if (cmd === "status") await status();
-else console.log("usage: pnpm jury:ens parent | spawn <label|all> | agreement <label> | prune <label> | status");
+else if (cmd === "endpoints") await endpoints();
+else console.log("usage: pnpm jury:ens parent | spawn <label|all> | endpoints | agreement <label> | prune <label> | status");

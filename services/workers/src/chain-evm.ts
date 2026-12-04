@@ -67,7 +67,23 @@ export function loadDeployment(chainId: number, env = process.env): EvmDeploymen
 }
 
 /**
- * EVM_VERIFIER_KEYS_JSON = {"v1": "0x<pk>", "v2": "0x<pk>", "v3": "0x<pk>"}.
+ * Hosted EVM jurors v4–v6 (added for appeals, PRD-v2 F2): three more model families, so an appeal is judged by
+ * different models than v1–v3. They are third-party models on NEAR AI Cloud without a per-model TEE signing key, so
+ * their reveals carry no attestation hash. v1–v3 keep DEFAULT_VERIFIER_MODELS. VERIFIER_MODELS_JSON still overrides.
+ */
+export const EVM_EXTRA_JUROR_MODELS: Record<string, string> = {
+  v4: "openai/gpt-5.4-mini",
+  v5: "google/gemini-3.8-flash",
+  v6: "x-ai/grok-4.7",
+};
+
+/** VERIFIER_MODELS_JSON for the EVM hosted jurors: v4–v6 defaults merged under the env's own map. */
+export function evmModelsEnv(env = process.env): NodeJS.ProcessEnv {
+  return { ...env, VERIFIER_MODELS_JSON: JSON.stringify({ ...EVM_EXTRA_JUROR_MODELS, ...JSON.parse(env.VERIFIER_MODELS_JSON || "{}") }) };
+}
+
+/**
+ * EVM_VERIFIER_KEYS_JSON = {"v1": "0x<pk>", "v2": "0x<pk>", "v3": "0x<pk>", …"v6"}.
  * The label (v1…) picks the model through VERIFIER_MODELS_JSON / DEFAULT_VERIFIER_MODELS, as on NEAR.
  */
 export function jurorKeys(env = process.env): { label: string; account: PrivateKeyAccount }[] {
@@ -195,7 +211,7 @@ export async function evmChain(o: EvmChainOptions): Promise<EvmChain> {
     const status: ContractJob["status"] =
       st === "Registered" ? (job.status === 2 ? "Submitted" : "Funded") : st === "Committing" ? "Committing" : st === "Voided" ? "Cancelled" : "Settled";
     const deliverable = job.status >= 2 ? await deliverableOf(c.jobId) : null;
-    const seated = st === "Committing" || st === "Completed" || st === "Rejected" ? jury.map(lc) : [];
+    const seated = st === "Committing" || st === "Completed" || st === "Rejected" || st === "Decided" ? jury.map(lc) : [];
     const votes = await Promise.all(seated.map((j) => read<VoteT>("getVote", [BigInt(id), c.round, j])));
     return {
       id,
@@ -283,6 +299,22 @@ export async function evmChain(o: EvmChainOptions): Promise<EvmChain> {
       throw new Error("EVM: restarts happen inside finalize()");
     },
     finalize: (id) => keeperSend("finalize", id),
+    // v2: a Decided case is applied by settle() once its appeal window has passed with no appeal
+    async dueSettlements() {
+      const n = Number(await read<bigint>("caseCount", []));
+      const nowS = BigInt(Math.floor((Date.now() + clockOffsetMs) / 1000));
+      const due: number[] = [];
+      for (let id = Math.max(1, o.fromCase ?? 1); id <= n; id++) {
+        const c = await read<CaseT>("getCase", [BigInt(id)]);
+        if (EVM_CASE_STATUS[c.status] !== "Decided") continue;
+        const ap = await read<{ decidedAt: bigint; window: number }>("getAppeal", [BigInt(id)]);
+        // decidedAt 0 with status Decided: two load-balanced RPC nodes at different heights answered the two reads
+        // (seen on Sepolia: a settle sent 12 s after the decision). Skip; the next tick reads again.
+        if (ap.decidedAt > 0n && nowS > ap.decidedAt + BigInt(ap.window)) due.push(id);
+      }
+      return due;
+    },
+    settle: (id) => keeperSend("settle", id),
     commit: (v, id, commitment) => send(juror(v), "commitVote", [BigInt(id), commitment as Hex]),
     reveal: (v, a) =>
       send(juror(v), "revealVote", [

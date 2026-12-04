@@ -56,6 +56,9 @@ export interface Chain {
   namespace?: string;
   /** Chain-specific commitment (EVM: keccak256 over abi.encode). Default: the NEAR sha256 preimage (04 §5). */
   commitmentFor?(c: CommitmentInput & { round: number }): string;
+  /** EVM v2: cases whose appeal window passed with no appeal (Decided), and the call that applies them. */
+  dueSettlements?(): Promise<number[]>;
+  settle?(id: number): Promise<string>;
 }
 
 export interface RunnerDeps {
@@ -75,7 +78,7 @@ export interface LogFields {
   job_id: number;
   round?: number;
   verifier?: string;
-  phase: "start_judging" | "restart_jury" | "judge" | "commit" | "reveal" | "finalize" | "error";
+  phase: "start_judging" | "restart_jury" | "judge" | "commit" | "reveal" | "finalize" | "settle" | "error";
   latency_ms?: number;
   tx?: string;
   model?: string;
@@ -202,6 +205,18 @@ export async function tick(deps: RunnerDeps, ctxCache = new Map<string, JobConte
     return [v, Date.now() - t0];
   };
   const ours = new Set(chain.ours());
+
+  // EVM v2: apply decisions whose appeal window closed without an appeal (anyone may; the keeper pays the gas)
+  if (chain.dueSettlements && chain.settle && chain.hasKeeper()) {
+    for (const id of await chain.dueSettlements()) {
+      try {
+        const [tx, ms] = await timed(() => chain.settle!(id));
+        act(`#${id} settle ${tx}`, { job_id: id, phase: "settle", tx, latency_ms: ms });
+      } catch (e) {
+        fail(`#${id} settle: ${e instanceof Error ? e.message : String(e)}`, { job_id: id, phase: "settle" });
+      }
+    }
+  }
 
   for (let job of await chain.activeJobs()) {
     rep.jobs++;

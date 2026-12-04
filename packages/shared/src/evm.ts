@@ -72,6 +72,6 @@ export const toBytes32 = (hex64: string): Hex => (hex64.startsWith("0x") ? (hex6
 export const fromBytes32 = (b: Hex): string => b.slice(2).toLowerCase();
 
 /** Case status enum, same order as AssayEvaluator.CaseStatus. */
-export const EVM_CASE_STATUS = ["None", "Registered", "Committing", "Completed", "Rejected", "Voided"] as const;
+export const EVM_CASE_STATUS = ["None", "Registered", "Committing", "Completed", "Rejected", "Voided", "Decided"] as const;
 /** ERC-8183 JobStatus, same order as the reference kernel. */
 export const ERC8183_JOB_STATUS = ["Open", "Funded", "Submitted", "Completed", "Rejected", "Expired"] as const;

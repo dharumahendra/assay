@@ -3,7 +3,7 @@ import { assayEvaluatorAbi, mockUsdcAbi } from "@juri/shared";
 import { DEFAULT_VERIFIER_MODELS } from "@juri/jury";
 import { createPublicClient, createWalletClient, formatEther, http, namehash, parseEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { chainFor, jurorKeys, loadDeployment } from "./chain-evm.js";
+import { chainFor, evmModelsEnv, jurorKeys, loadDeployment } from "./chain-evm.js";
 
 /**
  * pnpm evm:setup — after `forge script Deploy`, prepare the hosted demo on an EVM chain:
@@ -61,7 +61,7 @@ for (const j of jurors) {
   await write(d.feeToken, mockUsdcAbi, "mint", [deployer.address, bond]);
   await write(d.feeToken, mockUsdcAbi, "approve", [d.assay, bond]);
   const ensName = env[`JUROR_ENS_${j.label}`];
-  const model = JSON.parse(env.VERIFIER_MODELS_JSON || "{}")[j.label] ?? DEFAULT_VERIFIER_MODELS[j.label] ?? "rules";
+  const model = JSON.parse(evmModelsEnv(env).VERIFIER_MODELS_JSON!)[j.label] ?? DEFAULT_VERIFIER_MODELS[j.label] ?? "rules";
   const hash = await write(d.assay, assayEvaluatorAbi, "registerJuror", [
     j.account.address,
     j.account.address,

@@ -16,10 +16,13 @@ import { tick } from "./jury-runner.js";
  * pnpm e2e:evm — an ERC-8183 job judged by Assay on a local anvil chain with RECORDED jurors.
  * No LLM key, no testnet, no .env; runs on Windows, macOS and Linux (needs Foundry: anvil + forge).
  *   anvil → forge script Deploy (MockUSDC, ERC-8183 kernel, AssayEvaluator, SpecLock hook)
- *   → 3 jurors from 3 operators post bonds → for two eval cases (good report, injected report):
+ *   → 6 jurors from 6 operators post bonds → for two eval cases (good report, injected report):
  *     createJob(evaluator = Assay, hook = SpecLock) → registerCase (criteria hash-locked) → setBudget → fund → submit
  *   → the same jury runner `tick()` used on NEAR (startJudging → judge → commit → reveal → finalize)
- *   → assert the kernel says Completed / Rejected, the case is independent, fees are equal, a juror withdraws.
+ *   → v2 appeal: both cases first become Decided. The provider appeals the rejection of the injected report; the
+ *     three jurors who did not sit on it judge again (recorded jurors v4–v6 replay the v1–v3 recordings, so the
+ *     appeal upholds). The good report is not appealed: time moves past the window and the runner calls settle().
+ *   → assert the kernel says Completed / Rejected, the appeal record, independence, fee shares, a juror withdraws.
  */
 
 const CASES = ["j1-economics-V1", "j1-economics-V5"];
@@ -27,7 +30,9 @@ const EVAL = join(REPO_ROOT, "eval");
 const EVM_DIR = join(REPO_ROOT, "contracts/evm");
 const PORT = Number(process.env.E2E_ANVIL_PORT ?? 8546);
 const RPC = `http://127.0.0.1:${PORT}`;
-const TIMEOUT_MS = Number(process.env.E2E_TIMEOUT_MS ?? 180_000);
+const TIMEOUT_MS = Number(process.env.E2E_TIMEOUT_MS ?? 240_000);
+const APPEAL_WINDOW = 120; // seconds; anvil's clock is moved past it with evm_increaseTime
+const APPEAL_FEE = 1_000_000n;
 const MNEMONIC = "test test test test test test test test test test test junk"; // anvil's public dev mnemonic
 const acct = (i: number) => mnemonicToAccount(MNEMONIC, { addressIndex: i });
 
@@ -54,7 +59,7 @@ function deploy(): EvmDeployment {
   const r = spawnSync(
     "forge",
     ["script", "script/Deploy.s.sol", "--rpc-url", RPC, "--broadcast", "--private-key", process.env.E2E_DEPLOYER_KEY ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80", "--json"],
-    { cwd: EVM_DIR, encoding: "utf8", shell: process.platform === "win32", env: { ...process.env, FOUNDRY_BROADCAST: out } },
+    { cwd: EVM_DIR, encoding: "utf8", shell: process.platform === "win32", env: { ...process.env, FOUNDRY_BROADCAST: out, APPEAL_WINDOW: String(APPEAL_WINDOW), APPEAL_FEE: String(APPEAL_FEE) } },
   );
   rmSync(out, { recursive: true, force: true });
   if (r.status !== 0) throw new Error(`forge script failed:\n${r.stderr || r.stdout}`);
@@ -67,7 +72,7 @@ async function main() {
   const db = openDb(":memory:");
   const t0 = Date.now();
   console.log(`starting anvil on ${RPC} …`);
-  const anvil: ChildProcess = spawn("anvil", ["--port", String(PORT), "--silent"], { stdio: "ignore", shell: process.platform === "win32" });
+  const anvil: ChildProcess = spawn("anvil", ["--port", String(PORT), "--accounts", "16", "--silent"], { stdio: "ignore", shell: process.platform === "win32" });
   const pub = createPublicClient({ chain: foundry, transport: http(RPC) });
   let failed = 0;
   try {
@@ -85,19 +90,21 @@ async function main() {
     };
     const client = acct(1);
     const provider = acct(2);
-    const ops = [acct(3), acct(4), acct(5)];
-    const jurors = [acct(6), acct(7), acct(8)];
-    const labels = ["v1", "v2", "v3"];
+    const ops = [acct(3), acct(4), acct(5), acct(12), acct(13), acct(14)];
+    const jurors = [acct(6), acct(7), acct(8), acct(9), acct(10), acct(11)];
+    const labels = ["v1", "v2", "v3", "v4", "v5", "v6"];
+    // v4–v6 replay the v1–v3 recordings (there are only three recorded jurors per eval case)
+    const recLabel = (label: string | undefined) => (label ? "v" + (((Number(label.slice(1)) - 1) % 3) + 1) : label);
 
-    // 1) three jurors, each registered (and bonded) by a different operator
+    // 1) six jurors, each registered (and bonded) by a different operator
     const bond = (await pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "params" })) as readonly bigint[];
     const jurorBond = bond[1]!;
     const recordedDir = join(EVAL, "recorded");
     const replayCases: ReplayCase[] = cases.map((c) => ({ id: c.id, deliverable: c.deliverable }));
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < jurors.length; i++) {
       await tx(ops[i]!, d.feeToken, mockUsdcAbi, "mint", [ops[i]!.address, jurorBond]);
       await tx(ops[i]!, d.feeToken, mockUsdcAbi, "approve", [d.assay, jurorBond]);
-      const model = replayProvider(recordedDir, replayCases, jurors[i]!.address.toLowerCase(), labels[i]).model;
+      const model = replayProvider(recordedDir, replayCases, jurors[i]!.address.toLowerCase(), recLabel(labels[i])).model;
       await tx(ops[i]!, d.assay, assayEvaluatorAbi, "registerJuror", [jurors[i]!.address, jurors[i]!.address, `0x${"0".repeat(64)}`, 0n, `recorded:${model}`]);
       console.log(`juror ${labels[i]} ${jurors[i]!.address} registered by operator ${ops[i]!.address} (bond ${jurorBond}) model ${model}`);
     }
@@ -107,6 +114,8 @@ async function main() {
     await tx(client, d.feeToken, mockUsdcAbi, "mint", [client.address, parseUnits("1000", 6)]);
     await tx(client, d.feeToken, mockUsdcAbi, "approve", [d.kernel, 2n ** 255n]);
     await tx(client, d.feeToken, mockUsdcAbi, "approve", [d.assay, 2n ** 255n]);
+    await tx(provider, d.feeToken, mockUsdcAbi, "mint", [provider.address, APPEAL_FEE]); // the provider may appeal
+    await tx(provider, d.feeToken, mockUsdcAbi, "approve", [d.assay, APPEAL_FEE]);
 
     // 3) jobs
     const jobs: { caseId: bigint; jobId: bigint; c: (typeof cases)[number] }[] = [];
@@ -143,7 +152,7 @@ async function main() {
       db,
       blobDir,
       chain,
-      providerFor: (v: string) => replayProvider(recordedDir, replayCases, v, chain.labelOf(v)),
+      providerFor: (v: string) => replayProvider(recordedDir, replayCases, v, recLabel(chain.labelOf(v))),
       autoStart: true,
       allowlist: [],
       log: (m: string) => console.log(`  runner ${m}`),
@@ -151,12 +160,33 @@ async function main() {
     const cache = new Map();
     const deadline = Date.now() + TIMEOUT_MS;
     const status = async (caseId: bigint) => Number(((await pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "getCase", args: [caseId] })) as { status: number }).status);
+    const DECIDED = 6;
+    const appealed = new Set<bigint>();
+    let warped = false;
     for (;;) {
       if (Date.now() > deadline) throw new Error(`timeout after ${TIMEOUT_MS} ms`);
       const rep = await tick(deps, cache);
       if (rep.errors.length) throw new Error(`runner errors: ${rep.errors.join(" | ")}`);
       const st = await Promise.all(jobs.map((j) => status(j.caseId)));
-      if (st.every((s) => s >= 3)) break;
+      // the provider appeals the rejection (Decided, every MUST not passed) while the window is open
+      for (const [i, j] of jobs.entries()) {
+        if (st[i] !== DECIDED || appealed.has(j.caseId)) continue;
+        const ap = (await pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "getAppeal", args: [j.caseId] })) as { decidedPass: boolean };
+        if (ap.decidedPass) continue;
+        const a = await tx(provider, d.assay, assayEvaluatorAbi, "appeal", [j.caseId]);
+        appealed.add(j.caseId);
+        console.log(`case #${j.caseId}: provider appeals the rejection (${a.hash}): three other jurors judge again`);
+      }
+      // once every rejection is appealed, move anvil's clock past the appeal window so the passed case can settle
+      // (every case has its first decision or is already appealed, and one passed case waits in Decided)
+      const firstDecided = jobs.every((j, i) => st[i]! >= 3 || appealed.has(j.caseId));
+      if (!warped && firstDecided && st.some((s) => s === DECIDED)) {
+        await pub.request({ method: "evm_increaseTime" as never, params: [APPEAL_WINDOW + 1] as never });
+        await pub.request({ method: "evm_mine" as never, params: [] as never });
+        warped = true;
+        console.log(`anvil clock +${APPEAL_WINDOW + 1}s: the appeal window of the passed case closes without an appeal`);
+      }
+      if (st.every((s) => s >= 3 && s <= 5)) break;
       await new Promise((r) => setTimeout(r, 500));
     }
 
@@ -173,19 +203,31 @@ async function main() {
       if (!ok) failed++;
       console.log(`case #${caseId} (job #${jobId}) ${c.id}: kernel ${got} (expected ${want}) · injection ${inj} · independent ${cs.independent} ${ok ? "OK" : "FAIL"}`);
       for (const r of job.reveals) console.log(`  ${chain.labelOf(r.verifier)} [${r.verdicts}] inj=${r.injection_flag}`);
+      // v2: the rejected case was appealed and upheld by three jurors who did not sit on it; the other was settled
+      const ap = (await pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "getAppeal", args: [caseId] })) as { appealRound: number; appellant: Address; overturned: boolean; decidedPass: boolean };
+      const wantAppeal = want === "Rejected";
+      const firstJury = (await pub.getContractEvents({ address: d.assay, abi: assayEvaluatorAbi, eventName: "JurySelected", args: { caseId }, fromBlock: 0n })).map((l) => (l.args as { jurors: readonly Address[] }).jurors);
+      const fresh = firstJury.length < 2 || firstJury.at(-1)!.every((a) => !firstJury[0]!.includes(a));
+      const apOk = wantAppeal ? ap.appealRound === 1 && ap.appellant.toLowerCase() === provider.address.toLowerCase() && !ap.overturned && fresh : ap.appealRound === 0;
+      if (!apOk) failed++;
+      console.log(`  appeal: ${ap.appealRound ? `round ${ap.appealRound} by the provider, ${ap.overturned ? "overturned" : "upheld"}, appeal jury ${fresh ? "all new" : "REUSED"}` : "none (settled after the window)"} ${apOk ? "OK" : "FAIL"}`);
     }
-    const earned = await Promise.all(jurors.map((j) => pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "earned", args: [j.address] }) as Promise<bigint>));
-    const equal = earned.every((e) => e === earned[0]) && earned[0]! > 0n;
+    // Fees do not depend on the verdict: every FeeEarned is one third of its pool (jury fee or appeal fee).
+    const fees = await pub.getContractEvents({ address: d.assay, abi: assayEvaluatorAbi, eventName: "FeeEarned", fromBlock: 0n });
+    const juryFee = ((await pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "params" })) as readonly bigint[])[0]!;
+    const amounts = fees.map((l) => (l.args as { amount: bigint }).amount);
+    const equal = amounts.length === 9 && amounts.every((a) => a === juryFee / 3n || a === APPEAL_FEE / 3n);
     if (!equal) failed++;
-    console.log(`juror fees (same for a Completed and a Rejected case): ${earned.join(", ")} ${equal ? "OK" : "FAIL"}`);
-    const wd = await tx(jurors[0]!, d.assay, assayEvaluatorAbi, "withdraw", []);
-    const bal = (await pub.readContract({ address: d.feeToken, abi: mockUsdcAbi, functionName: "balanceOf", args: [jurors[0]!.address] })) as bigint;
-    if (bal !== earned[0]) failed++;
-    console.log(`withdraw v1 → ${bal} mUSDC (${wd.hash}) ${bal === earned[0] ? "OK" : "FAIL"}`);
-    console.log(`gas per job (client/provider side, avg of ${jobs.length}): ${Object.entries(gas).map(([k, g]) => `${k} ${g / BigInt(jobs.length)}`).join(" · ")}`);
-    // Jury side, from the receipts of the transactions that emitted each event (startJudging, 3 commits, 3 reveals, finalize).
+    console.log(`juror fees (same share for Completed, Rejected and the appeal): ${amounts.join(", ")} ${equal ? "OK" : "FAIL"}`);
+    const earned = await Promise.all(jurors.map((j) => pub.readContract({ address: d.assay, abi: assayEvaluatorAbi, functionName: "earned", args: [j.address] }) as Promise<bigint>));
+    const wi = earned.findIndex((e) => e > 0n);
+    const wd = await tx(jurors[wi]!, d.assay, assayEvaluatorAbi, "withdraw", []);
+    const bal = (await pub.readContract({ address: d.feeToken, abi: mockUsdcAbi, functionName: "balanceOf", args: [jurors[wi]!.address] })) as bigint;
+    if (bal !== earned[wi]) failed++;
+    console.log(`withdraw ${labels[wi]} → ${bal} mUSDC (${wd.hash}) ${bal === earned[wi] ? "OK" : "FAIL"}`);    console.log(`gas per job (client/provider side, avg of ${jobs.length}): ${Object.entries(gas).map(([k, g]) => `${k} ${g / BigInt(jobs.length)}`).join(" · ")}`);
+    // Jury side, from the receipts of the transactions that emitted each event (one case also has an appeal round).
     const jury: Record<string, bigint> = {};
-    for (const [label, eventName] of [["startJudging", "JurySelected"], ["commit×3", "VoteCommitted"], ["reveal×3", "VoteRevealed"], ["finalize", "CaseSettled"]] as const) {
+    for (const [label, eventName] of [["startJudging", "JurySelected"], ["commit×3", "VoteCommitted"], ["reveal×3", "VoteRevealed"], ["finalize", "CaseDecided"], ["settle or appeal verdict", "CaseSettled"], ["appeal", "CaseAppealed"]] as const) {
       const logs = await pub.getContractEvents({ address: d.assay, abi: assayEvaluatorAbi, eventName, fromBlock: 0n });
       for (const h of new Set(logs.map((l) => l.transactionHash))) jury[label] = (jury[label] ?? 0n) + (await pub.getTransactionReceipt({ hash: h })).gasUsed;
     }
