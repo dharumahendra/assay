@@ -14,7 +14,8 @@ import {MockUSDC} from "../src/mocks/MockUSDC.sol";
 ///
 ///   forge script script/Deploy.s.sol --rpc-url sepolia --broadcast --private-key $DEPLOYER_KEY
 ///
-/// Env (all optional): FEE_TOKEN, TREASURY, KERNEL (reuse an existing ERC-8183 kernel instead of deploying one).
+/// Env (all optional): FEE_TOKEN, TREASURY, KERNEL (reuse an existing ERC-8183 kernel instead of deploying one),
+/// APPEAL_FEE (default 1 mUSDC), APPEAL_WINDOW (seconds, default 600; 0 = no appeals).
 contract Deploy is Script {
     function run() external {
         address deployer = msg.sender;
@@ -48,6 +49,8 @@ contract Deploy is Script {
                 pruneMinAgreementBps: 5_000
             })
         );
+        // v2 appeal: the losing party may ask three other jurors once, within the window (0 turns appeals off)
+        assay.setAppealTerms(uint96(vm.envOr("APPEAL_FEE", uint256(1e6))), uint32(vm.envOr("APPEAL_WINDOW", uint256(10 minutes))));
         AssaySpecLockHook hook = new AssaySpecLockHook(IAssayCases(address(assay)));
         if (ownKernel) AgenticCommerce(kernel).setHookWhitelist(address(hook), true);
         vm.stopBroadcast();

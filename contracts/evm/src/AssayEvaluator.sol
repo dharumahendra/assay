@@ -7,23 +7,10 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC8183} from "./interfaces/IERC8183.sol";
 import {IFeeSwapper} from "./swap/UniswapV3FeeSwapper.sol";
+import {AssayErc8004} from "./AssayErc8004.sol";
 
 interface IERC8004Identity {
     function ownerOf(uint256 agentId) external view returns (address);
-}
-
-/// @dev ReputationRegistry.giveFeedback as deployed by erc-8004/erc-8004-contracts.
-interface IERC8004Reputation {
-    function giveFeedback(
-        uint256 agentId,
-        int128 value,
-        uint8 valueDecimals,
-        string calldata tag1,
-        string calldata tag2,
-        string calldata endpoint,
-        string calldata feedbackURI,
-        bytes32 feedbackHash
-    ) external;
 }
 
 /// @title AssayEvaluator
@@ -33,6 +20,13 @@ interface IERC8004Reputation {
 /// criteria hash and pay the jury fee. After the provider submits, anyone calls `startJudging`; three jurors
 /// (at most one per operator while enough operators exist) commit, then reveal per-criterion verdicts.
 /// Anyone calls `finalize`: every MUST criterion passed by majority -> `kernel.complete`, else `kernel.reject`.
+///
+/// Appeal (v2): when `appealTerms.window > 0` at registration, a majority verdict first becomes `Decided`. During the
+/// window the losing party (the client if the work passed, the provider if it failed) may `appeal` once by paying
+/// `appealTerms.fee`; three new jurors, none of whom sat on the case before, judge again and their majority is final.
+/// Without an appeal anyone calls `settle` after the window. The first jury is paid and never slashed for being
+/// overturned; the appeal jury is paid from the appeal fee whatever it decides; if it forms no majority the first
+/// decision stands and the fee goes back to the appellant.
 ///
 /// Properties this contract is built to keep (each has a test in test/AssayEvaluator.t.sol):
 ///  1. No owner function can complete or reject a job; only `finalize` over revealed votes can.
@@ -89,7 +83,25 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         Committing,
         Completed,
         Rejected,
-        Voided
+        Voided,
+        Decided // v2: majority reached, appeal window open, kernel not called yet
+    }
+
+    /// Set by the owner; copied into each case at registration (window 0 = no appeal, settle at once as in v1).
+    struct AppealTerms {
+        uint96 fee;
+        uint32 window;
+    }
+
+    struct Appeal {
+        uint96 fee; // terms copied at registration
+        uint32 window;
+        uint64 decidedAt; // when the first majority was reached (0 = not yet)
+        bool decidedPass; // first decision: every MUST criterion passed
+        uint8 decidedRound; // round whose jury reached it
+        uint8 appealRound; // round of the appeal jury (0 = no appeal)
+        bool overturned; // the appeal jury reached the opposite outcome
+        address appellant;
     }
 
     struct Case {
@@ -132,7 +144,7 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     mapping(uint256 => uint256) public providerAgentId;
 
     mapping(address => Juror) internal _jurors;
-    address[] public jurorList;
+    address[] internal jurorList;
     mapping(address => uint256) public earned;
 
     uint256 public caseCount;
@@ -141,9 +153,12 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     mapping(uint256 => string) public criteriaURI;
     mapping(uint256 => string) public deliverableURI;
     mapping(address kernel => mapping(uint256 jobId => uint256 caseId)) public caseOf;
-    mapping(uint256 => address[3]) internal _jury;
     mapping(uint256 => mapping(uint8 => mapping(address => Vote))) internal _votes;
-    mapping(uint256 => mapping(address => bool)) public excluded;
+    mapping(uint256 => mapping(address => bool)) internal excluded;
+
+    AppealTerms public appealTerms;
+    mapping(uint256 => Appeal) internal _appeals;
+    mapping(uint256 => mapping(uint8 => address[3])) internal _juryAt;
 
     // ───────────────────────────── events ─────────────────────────────
 
@@ -197,6 +212,12 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         bool independent,
         uint8 reveals
     );
+    event AppealTermsUpdated(uint96 fee, uint32 window);
+    event CaseDecided(
+        uint256 indexed caseId, uint8 round, bool pass, uint8[] result, bytes32 reasonHash, uint64 appealDeadline
+    );
+    event CaseAppealed(uint256 indexed caseId, address indexed appellant, uint8 round, uint256 fee);
+    event AppealResolved(uint256 indexed caseId, bool overturned, bool noQuorum);
     event FeeEarned(uint256 indexed caseId, address indexed juror, uint256 amount);
     event FeeWithdrawn(address indexed juror, address indexed payout, uint256 amount);
     event FeeWithdrawnAsETH(address indexed juror, address indexed payout, uint256 amountIn, uint256 ethOut);
@@ -246,6 +267,8 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     error NoSwapper();
     error NotAgentOwner();
     error InsufficientOutput(uint256 received, uint256 minOut);
+    error NotLosingParty();
+    error AppealClosed();
 
     constructor(IERC20 feeToken_, address treasury_, Params memory params_) Ownable(msg.sender) {
         if (address(feeToken_) == address(0) || treasury_ == address(0)) revert ZeroAddress();
@@ -270,6 +293,13 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         if (t == address(0)) revert ZeroAddress();
         treasury = t;
         emit TreasuryUpdated(t);
+    }
+
+    /// @notice Applies to cases registered afterwards. window 0 turns appeals off.
+    function setAppealTerms(uint96 fee, uint32 window) external onlyOwner {
+        if (window != 0 && window < 60) revert BadParams();
+        appealTerms = AppealTerms(fee, window);
+        emit AppealTermsUpdated(fee, window);
     }
 
     function _setParams(Params memory p) internal {
@@ -445,6 +475,12 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         _kinds[caseId] = kinds;
         criteriaURI[caseId] = uri;
         caseOf[kernel][jobId] = caseId;
+        AppealTerms memory t = appealTerms;
+        if (t.window > 0) {
+            Appeal storage ap = _appeals[caseId];
+            ap.fee = t.fee;
+            ap.window = t.window;
+        }
         if (p.juryFee > 0) feeToken.safeTransferFrom(msg.sender, address(this), p.juryFee);
         emit CaseRegistered(caseId, kernel, jobId, msg.sender, criteriaHash, kinds, uri, p.juryFee);
     }
@@ -538,22 +574,33 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         if (!allIn && !noQuorumPossible && block.timestamp <= c.revealDeadline) revert TooEarly();
 
         IERC8183 kernel = IERC8183(c.kernel);
-        address[3] memory jury = _jury[caseId];
         uint8 round = c.round;
+        address[3] memory jury = _juryAt[caseId][round];
+        Appeal storage ap = _appeals[caseId];
+        bool appealRound = ap.appealRound != 0;
+        // an appeal round is paid from the appeal fee, and what is not paid out goes back to the appellant
+        uint256 pool = appealRound ? ap.fee : c.juryFee;
+        address payer = appealRound ? ap.appellant : c.client;
 
         // The job expired and someone called claimRefund on the kernel: nothing to settle there.
         if (kernel.getJob(c.jobId).status != IERC8183.JobStatus.Submitted) {
             _closeRound(caseId, c, jury, round);
-            uint256 paid = _payRevealers(caseId, c, jury, round);
-            uint256 rest = c.juryFee - paid;
+            uint256 rest = pool - _payRevealers(caseId, pool, c.reveals, jury, round);
             c.status = CaseStatus.Voided;
-            if (rest > 0) feeToken.safeTransfer(c.client, rest);
+            if (rest > 0) feeToken.safeTransfer(payer, rest);
             emit CaseSettled(caseId, CaseStatus.Voided, new uint8[](0), bytes32(0), c.independent, c.reveals);
             return;
         }
 
         if (c.reveals < MAJORITY) {
             _closeRound(caseId, c, jury, round);
+            if (appealRound) {
+                // The appeal jury formed no majority: the first decision stands and the appeal fee goes back.
+                if (pool > 0) feeToken.safeTransfer(payer, pool);
+                emit AppealResolved(caseId, false, true);
+                _settleDecided(caseId, c, ap);
+                return;
+            }
             if (round == 0) {
                 for (uint256 i; i < JURY_SIZE; ++i) {
                     if (!_votes[caseId][0][jury[i]].revealed) excluded[caseId][jury[i]] = true;
@@ -576,15 +623,78 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         bytes32 reasonHash = _reasonHash(caseId, jury, round, result);
         _closeRound(caseId, c, jury, round);
         _recordAgreement(caseId, jury, round, result);
-        uint256 paidOut = _payRevealers(caseId, c, jury, round);
-        uint256 dust = c.juryFee - paidOut;
+        uint256 dust = pool - _payRevealers(caseId, pool, c.reveals, jury, round);
         if (dust > 0) feeToken.safeTransfer(treasury, dust);
 
-        c.status = mustOk ? CaseStatus.Completed : CaseStatus.Rejected;
+        if (appealRound) {
+            ap.overturned = mustOk != ap.decidedPass;
+            emit AppealResolved(caseId, ap.overturned, false);
+        } else if (ap.window > 0) {
+            ap.decidedAt = uint64(block.timestamp);
+            ap.decidedPass = mustOk;
+            ap.decidedRound = round;
+            c.status = CaseStatus.Decided;
+            emit CaseDecided(caseId, round, mustOk, result, reasonHash, ap.decidedAt + ap.window);
+            return;
+        }
+        _settle(caseId, c, mustOk, result, reasonHash);
+    }
+
+    /// @notice The losing party asks three other jurors to judge again, once, while the appeal window is open.
+    /// Reverts (and takes nothing) if fewer than three jurors who have not sat on this case are available.
+    function appeal(uint256 caseId) external nonReentrant {
+        Case storage c = _case(caseId);
+        if (c.status != CaseStatus.Decided) revert WrongCaseStatus();
+        Appeal storage ap = _appeals[caseId];
+        if (block.timestamp > ap.decidedAt + ap.window) revert AppealClosed();
+        if (msg.sender != (ap.decidedPass ? c.client : c.provider)) revert NotLosingParty();
+        if (IERC8183(c.kernel).getJob(c.jobId).status != IERC8183.JobStatus.Submitted) revert WrongJobStatus();
+        for (uint8 r; r <= c.round; ++r) {
+            address[3] storage prev = _juryAt[caseId][r];
+            for (uint256 i; i < JURY_SIZE; ++i) {
+                excluded[caseId][prev[i]] = true;
+            }
+        }
+        c.round++;
+        c.commits = 0;
+        c.reveals = 0;
+        ap.appellant = msg.sender;
+        ap.appealRound = c.round;
+        if (!_selectJury(caseId, c)) revert NotEnoughJurors();
+        c.status = CaseStatus.Committing;
+        if (ap.fee > 0) feeToken.safeTransferFrom(msg.sender, address(this), ap.fee);
+        emit CaseAppealed(caseId, msg.sender, c.round, ap.fee);
+    }
+
+    /// @notice Anyone applies the first decision once the appeal window passed without an appeal.
+    function settle(uint256 caseId) external nonReentrant {
+        Case storage c = _case(caseId);
+        if (c.status != CaseStatus.Decided) revert WrongCaseStatus();
+        Appeal storage ap = _appeals[caseId];
+        if (block.timestamp <= ap.decidedAt + ap.window) revert TooEarly();
+        // The job expired meanwhile and the client took its refund: nothing left to settle on the kernel.
+        if (IERC8183(c.kernel).getJob(c.jobId).status != IERC8183.JobStatus.Submitted) {
+            c.status = CaseStatus.Voided;
+            emit CaseSettled(caseId, CaseStatus.Voided, new uint8[](0), bytes32(0), c.independent, c.reveals);
+            return;
+        }
+        _settleDecided(caseId, c, ap);
+    }
+
+    /// @dev The first decision, recomputed from the stored votes of the round that reached it.
+    function _settleDecided(uint256 caseId, Case storage c, Appeal storage ap) internal {
+        uint8 r = ap.decidedRound;
+        address[3] memory jury = _juryAt[caseId][r];
+        (uint8[] memory result, bool pass) = _tally(caseId, jury, r);
+        _settle(caseId, c, pass, result, _reasonHash(caseId, jury, r, result));
+    }
+
+    function _settle(uint256 caseId, Case storage c, bool pass, uint8[] memory result, bytes32 reasonHash) internal {
+        c.status = pass ? CaseStatus.Completed : CaseStatus.Rejected;
         emit CaseSettled(caseId, c.status, result, reasonHash, c.independent, c.reveals);
-        _reportErc8004(caseId, c, result, reasonHash, mustOk);
-        if (mustOk) kernel.complete(c.jobId, reasonHash, "");
-        else kernel.reject(c.jobId, reasonHash, "");
+        _reportErc8004(caseId, c, result, reasonHash, pass);
+        if (pass) IERC8183(c.kernel).complete(c.jobId, reasonHash, "");
+        else IERC8183(c.kernel).reject(c.jobId, reasonHash, "");
     }
 
     // ───────────────────────────── ERC-8004 ─────────────────────────────
@@ -607,29 +717,22 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         emit Erc8004Updated(identity, reputation);
     }
 
-    /// @dev Publishes the verdict in the ERC-8004 ValidationRegistry event shape (response 0..100 = share of criteria
-    /// passed; responseHash = reasonHash), and, when a ReputationRegistry is set and the provider linked an agent id,
-    /// gives feedback that comes from a settled escrow rather than a free rating. A failing registry never blocks
-    /// settlement.
+    /// @dev ValidationResponse event + ReputationRegistry feedback, in the AssayErc8004 library (DELEGATECALL, so the
+    /// event comes from this contract and the registry sees this contract as the caller).
     function _reportErc8004(uint256 caseId, Case storage c, uint8[] memory result, bytes32 reasonHash, bool mustOk)
         internal
     {
-        uint256 agentId = providerAgentId[caseId];
-        uint256 passed;
-        for (uint256 i; i < result.length; ++i) {
-            passed += result[i];
-        }
-        uint8 score = mustOk ? uint8((passed * 100) / result.length) : 0;
-        bytes32 requestHash = keccak256(abi.encode(block.chainid, c.kernel, c.jobId));
-        string memory tag = mustOk ? "assay:completed" : "assay:rejected";
-        emit ValidationResponse(address(this), agentId, requestHash, score, criteriaURI[caseId], reasonHash, tag);
-        address rep = reputationRegistry;
-        if (rep == address(0) || agentId == 0) return;
-        try IERC8004Reputation(rep).giveFeedback(
-            agentId, int128(uint128(score)), 0, "assay", tag, "", criteriaURI[caseId], reasonHash
-        ) {} catch {
-            emit FeedbackFailed(caseId, agentId);
-        }
+        AssayErc8004.report(
+            caseId,
+            c.kernel,
+            c.jobId,
+            providerAgentId[caseId],
+            reputationRegistry,
+            criteriaURI[caseId],
+            result,
+            reasonHash,
+            mustOk
+        );
     }
 
     // ───────────────────────────── internals ─────────────────────────────
@@ -678,7 +781,7 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
         for (uint256 i; i < JURY_SIZE; ++i) {
             _jurors[picked[i]].openCases++;
         }
-        _jury[caseId] = picked;
+        _juryAt[caseId][c.round] = picked;
         c.independent = independent;
         c.commitDeadline = uint64(block.timestamp) + c.commitWindow;
         c.revealDeadline = c.commitDeadline + c.revealWindow;
@@ -704,13 +807,12 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     }
 
     /// @dev Equal share per revealing juror, independent of the verdict (P3 in the plan).
-    function _payRevealers(uint256 caseId, Case storage c, address[3] memory jury, uint8 round)
+    function _payRevealers(uint256 caseId, uint256 pool, uint256 r, address[3] memory jury, uint8 round)
         internal
         returns (uint256 paid)
     {
-        uint256 r = c.reveals;
-        if (r == 0 || c.juryFee == 0) return 0;
-        uint256 share = c.juryFee / r;
+        if (r == 0 || pool == 0) return 0;
+        uint256 share = pool / r;
         for (uint256 i; i < JURY_SIZE; ++i) {
             if (!_votes[caseId][round][jury[i]].revealed) continue;
             earned[jury[i]] += share;
@@ -773,7 +875,7 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     }
 
     function _onJury(uint256 caseId, address a) internal view returns (bool) {
-        address[3] storage jury = _jury[caseId];
+        address[3] storage jury = _juryAt[caseId][_cases[caseId].round];
         return jury[0] == a || jury[1] == a || jury[2] == a;
     }
 
@@ -808,7 +910,11 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
     }
 
     function getJury(uint256 caseId) external view returns (address[3] memory) {
-        return _jury[caseId];
+        return _juryAt[caseId][_cases[caseId].round];
+    }
+
+    function getAppeal(uint256 caseId) external view returns (Appeal memory) {
+        return _appeals[caseId];
     }
 
     function getVote(uint256 caseId, uint8 round, address juror) external view returns (Vote memory) {
@@ -817,10 +923,6 @@ contract AssayEvaluator is Ownable, ReentrancyGuard {
 
     function getJuror(address juror) external view returns (Juror memory) {
         return _jurors[juror];
-    }
-
-    function jurorCount() external view returns (uint256) {
-        return jurorList.length;
     }
 
     function getJurors() external view returns (address[] memory) {

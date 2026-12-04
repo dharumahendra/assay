@@ -102,6 +102,13 @@ contract Handler is Test {
         if (caseIds.length == 0) return;
         uint256 caseId = _case(seed * 2);
         AssayEvaluator.Case memory c = assay.getCase(caseId);
+        // prefer a case where a jury is sitting (an appeal round may be on an older case)
+        for (uint256 i; i < caseIds.length && c.status != AssayEvaluator.CaseStatus.Committing; ++i) {
+            if (assay.getCase(caseIds[i]).status == AssayEvaluator.CaseStatus.Committing) {
+                caseId = caseIds[i];
+                c = assay.getCase(caseId);
+            }
+        }
         if (c.status == AssayEvaluator.CaseStatus.Registered) {
             try assay.startJudging(caseId) {} catch {}
             c = assay.getCase(caseId);
@@ -109,6 +116,9 @@ contract Handler is Test {
         if (c.status != AssayEvaluator.CaseStatus.Committing) return;
         address[3] memory j = assay.getJury(caseId);
         uint8[] memory v = vseed % 3 == 0 ? _verdicts(vseed) : _allPass();
+        // an appeal jury disagrees with the first decision half the time, so overturns happen too
+        AssayEvaluator.Appeal memory ap = assay.getAppeal(caseId);
+        if (ap.appealRound != 0 && vseed % 2 == 0) v = ap.decidedPass ? new uint8[](kinds.length) : _allPass();
         for (uint256 w; w < 3; ++w) {
             if (absent & uint8(1 << w) != 0) continue;
             bytes32 cm = assay.commitmentOf(caseId, c.round, j[w], v, false, keccak256("ev"), _salt(j[w], caseId));
@@ -139,6 +149,10 @@ contract Handler is Test {
     uint256 public nRestarted;
     uint256 public nRefundClaimed;
     uint256 public nFeeReclaimed;
+    uint256 public nDecided;
+    uint256 public nAppealed;
+    uint256 public nOverturned;
+    uint256 public nSettled;
 
     function finalize(uint256 seed) external {
         if (caseIds.length == 0) return;
@@ -149,7 +163,46 @@ contract Handler is Test {
             if (c.status == AssayEvaluator.CaseStatus.Completed) nCompleted++;
             else if (c.status == AssayEvaluator.CaseStatus.Rejected) nRejected++;
             else if (c.status == AssayEvaluator.CaseStatus.Voided) nVoided++;
+            else if (c.status == AssayEvaluator.CaseStatus.Decided) {
+                nDecided++;
+                // one decision in two is appealed at once by the losing party
+                if (seed % 2 == 0) {
+                    vm.prank(assay.getAppeal(caseId).decidedPass ? client : provider);
+                    try assay.appeal(caseId) {
+                        nAppealed++;
+                    } catch {}
+                }
+            }
             else if (c.round > roundBefore) nRestarted++;
+            if (assay.getAppeal(caseId).overturned) nOverturned++;
+        } catch {}
+    }
+
+    /// Some Decided case (seed picks which), 0 if none.
+    function _decided(uint256 seed) internal view returns (uint256) {
+        uint256 n = caseIds.length;
+        for (uint256 i; i < n; ++i) {
+            uint256 id = caseIds[(seed + i) % n];
+            if (assay.getCase(id).status == AssayEvaluator.CaseStatus.Decided) return id;
+        }
+        return 0;
+    }
+
+    /// The losing party of a Decided case appeals (v2).
+    function appeal(uint256 seed) external {
+        uint256 caseId = _decided(seed);
+        if (caseId == 0) return;
+        vm.prank(assay.getAppeal(caseId).decidedPass ? client : provider);
+        try assay.appeal(caseId) {
+            nAppealed++;
+        } catch {}
+    }
+
+    function settle(uint256 seed) external {
+        uint256 caseId = _decided(seed);
+        if (caseId == 0) return;
+        try assay.settle(caseId) {
+            nSettled++;
         } catch {}
     }
 
@@ -197,6 +250,8 @@ contract Handler is Test {
         try assay.setTreasury(t) {
             treasuries.push(t);
         } catch {}
+        // appeals on (fee 0..2 mUSDC, 30 min window) or off, for cases registered from now on
+        try assay.setAppealTerms(uint96((seed % 3) * 1e6), seed % 4 == 0 ? 0 : 30 minutes) {} catch {}
         if (caseIds.length > 0) {
             uint256 jobId = assay.getCase(_case(seed)).jobId;
             try kernel.complete(jobId, bytes32(0), "") {} catch {}
@@ -210,7 +265,7 @@ contract Handler is Test {
         for (uint256 i; i < caseIds.length; ++i) {
             AssayEvaluator.Case memory c = assay.getCase(caseIds[i]);
             uint8 s = uint8(c.status);
-            if (s >= uint8(AssayEvaluator.CaseStatus.Completed)) {
+            if (s >= uint8(AssayEvaluator.CaseStatus.Completed) && s <= uint8(AssayEvaluator.CaseStatus.Voided)) {
                 if (firstFinal[caseIds[i]] == 0) firstFinal[caseIds[i]] = s;
                 else if (firstFinal[caseIds[i]] != s) terminalChanged = true;
             }
@@ -244,8 +299,9 @@ contract AssayInvariantTest is StdInvariant, Base {
 
     function setUp() public override {
         super.setUp();
-        // six jurors under six operators, so a restart can find a fresh jury of three
-        for (uint256 i; i < 6; ++i) {
+        // nine jurors under nine operators, so a restart or an appeal can still find three fresh jurors after some
+        // have exited or been slashed out
+        for (uint256 i; i < 9; ++i) {
             address op = makeAddr(string(abi.encode("op", i)));
             js.push(addJuror(string(abi.encode("juror", i)), op));
             holders.push(op);
@@ -253,7 +309,13 @@ contract AssayInvariantTest is StdInvariant, Base {
         }
         h = new Handler(kernel, assay, usdc, client, provider, address(this), js, kinds);
         targetContract(address(h));
-        bytes4[] memory sel = new bytes4[](16);
+        assay.setAppealTerms(1e6, 30 minutes);
+        usdc.mint(provider, 1_000e6);
+        vm.prank(provider);
+        usdc.approve(address(assay), type(uint256).max);
+        bytes4[] memory sel = new bytes4[](18);
+        sel[16] = Handler.appeal.selector;
+        sel[17] = Handler.settle.selector;
         sel[14] = Handler.juryVotes.selector;
         sel[15] = Handler.juryVotes.selector; // twice: picked twice as often
         sel[0] = Handler.openCase.selector;
@@ -285,9 +347,12 @@ contract AssayInvariantTest is StdInvariant, Base {
         h.startJudging(0);
         for (uint256 w; w < 3; ++w) h.commit(0, w, 21);
         for (uint256 w; w < 3; ++w) h.reveal(0, w);
-        h.finalize(0);
-        assertEq(h.nCompleted() + h.nRejected(), 1);
-        // a second case nobody votes on: restart once, then reject with refund
+        h.finalize(1); // odd seed: no immediate appeal
+        assertEq(h.nDecided(), 1); // appeals are on: the majority waits out the appeal window
+        h.warp(31 minutes);
+        h.settle(0);
+        assertEq(h.nSettled(), 1);
+        // a second case nobody votes on: restart once, then reject with refund (no-quorum never waits for appeal)
         h.openCase(2);
         h.startJudging(1);
         h.warp(11 minutes);
@@ -295,19 +360,31 @@ contract AssayInvariantTest is StdInvariant, Base {
         assertEq(h.nRestarted(), 1);
         h.warp(11 minutes);
         h.finalize(1);
-        assertEq(h.nRejected() + h.nCompleted(), 2);
+        assertEq(h.nRejected(), 1);
+        // a third case: decided, appealed by the losing party, judged again by the other three jurors
+        h.openCase(3);
+        h.juryVotes(0, 0, 3); // newest case; vseed % 3 == 0: verdicts from the seed (all FAIL here)
+        h.finalize(0); // even seed: the losing party (the provider) appeals at once
+        assertEq(h.nDecided(), 2);
+        assertEq(h.nAppealed(), 1);
+        h.juryVotes(0, 0, 1); // all PASS
+        h.finalize(0);
+        assertEq(h.nOverturned(), 1);
+        assertEq(uint8(assay.getCase(3).status), uint8(AssayEvaluator.CaseStatus.Completed));
     }
 
     /// Coverage across all runs (summed in storage that survives between runs is not available, so this logs per run;
     /// `forge test --match-contract AssayInvariantTest -vv` prints it).
     function afterInvariant() public view {
-        uint256[6] memory by;
+        uint256[7] memory by;
         for (uint256 i; i < h.caseCount(); ++i) by[uint8(assay.getCase(h.caseIds(i)).status)]++;
         console.log("cases", h.caseCount());
         console.log("final status registered / committing", by[1], by[2]);
         console.log("final status completed / rejected / voided", by[3], by[4], by[5]);
         console.log("completed / rejected / voided", h.nCompleted(), h.nRejected(), h.nVoided());
         console.log("restarted / refundClaimed / feeReclaimed", h.nRestarted(), h.nRefundClaimed(), h.nFeeReclaimed());
+        console.log("decided now / decided / appealed", by[6], h.nDecided(), h.nAppealed());
+        console.log("overturned / settled", h.nOverturned(), h.nSettled());
     }
 
     /// The kernel holds exactly the budgets of jobs still in escrow (Funded or Submitted): nothing leaks, nothing is stuck.
@@ -322,7 +399,8 @@ contract AssayInvariantTest is StdInvariant, Base {
         assertEq(usdc.balanceOf(address(kernel)), sum);
     }
 
-    /// AssayEvaluator holds exactly: bonds + fees earned but not withdrawn + jury fees of cases not settled yet.
+    /// AssayEvaluator holds exactly: bonds + fees earned but not withdrawn + jury fees of cases not judged yet + appeal
+    /// fees of appeals not settled yet. (A Decided case owes nothing: its jury was paid when it decided.)
     function invariant_assayHoldsExactlyWhatItOwes() public view {
         uint256 owed;
         for (uint256 i; i < h.jurorCount(); ++i) {
@@ -332,7 +410,8 @@ contract AssayInvariantTest is StdInvariant, Base {
         for (uint256 i; i < h.caseCount(); ++i) {
             AssayEvaluator.Case memory c = assay.getCase(h.caseIds(i));
             if (c.status == AssayEvaluator.CaseStatus.Registered || c.status == AssayEvaluator.CaseStatus.Committing) {
-                owed += c.juryFee;
+                AssayEvaluator.Appeal memory ap = assay.getAppeal(h.caseIds(i));
+                owed += ap.appealRound != 0 ? ap.fee : c.juryFee;
             }
         }
         assertEq(usdc.balanceOf(address(assay)), owed);
@@ -366,6 +445,10 @@ contract AssayInvariantTest is StdInvariant, Base {
             AgenticCommerce.JobStatus k = kernel.getJob(c.jobId).status;
             if (c.status == AssayEvaluator.CaseStatus.Completed) assertEq(uint8(k), uint8(AgenticCommerce.JobStatus.Completed));
             if (c.status == AssayEvaluator.CaseStatus.Rejected) assertEq(uint8(k), uint8(AgenticCommerce.JobStatus.Rejected));
+            // Decided: the kernel is untouched until settle or the appeal verdict (or the client took its refund)
+            if (c.status == AssayEvaluator.CaseStatus.Decided) {
+                assertTrue(k == AgenticCommerce.JobStatus.Submitted || k == AgenticCommerce.JobStatus.Expired);
+            }
         }
     }
 
