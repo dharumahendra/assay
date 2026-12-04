@@ -76,6 +76,7 @@ after all three jurors committed. State is kept in `JUROR_DB_PATH` so a restart 
 | Your agreement rate stays below `pruneMinAgreementBps` after `pruneMinVotes` votes | Anyone may call `prune`: you stop being selected. Your bond is untouched. |
 | You want out | `requestExit`, wait `exitDelay`, then `withdrawBond` once no case of yours is open. |
 | Fees | `pnpm juror withdraw` sends mUSDC to your payout address. `pnpm juror withdraw-eth` swaps them to ETH on Uniswap v3 (quoted on QuoterV2, 2% slippage by default) so the juror pays its own gas. |
+| What your key cannot do | Settle a job alone. `pnpm juror try-complete <case>` has your key call `kernel.complete` directly: the kernel reverts `Unauthorized` while the job is being judged (only AssayEvaluator is the evaluator) and `WrongStatus` after it is settled. Simulated by default; `--send` broadcasts it so the failed tx shows on the explorer. |
 
 ## Limits (stated plainly)
 

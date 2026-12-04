@@ -10,7 +10,7 @@ import { openDb, REPO_ROOT } from "./db/index.js";
 import { jsonLog, tick } from "./jury-runner.js";
 
 /**
- * pnpm juror [register|status|withdraw|withdraw-eth|run] — run ONE independent Assay juror on an EVM chain (JUROR.md).
+ * pnpm juror [register|status|withdraw|withdraw-eth|try-complete <case>|run] — run ONE independent Assay juror on an EVM chain (JUROR.md).
  *
  * You bring: a juror key (votes + withdraws; holds a little ETH for gas), optionally a separate operator key
  * (posts the bond; defaults to the juror key), and any OpenAI-compatible model endpoint.
@@ -103,7 +103,34 @@ async function main() {
     return;
   }
 
-  if (cmd !== "run") throw new Error(`unknown command ${cmd}: register | status | withdraw | withdraw-eth | run`);
+  if (cmd === "try-complete") {
+    // The refused action: a juror calls kernel.complete itself instead of going through finalize. Only the evaluator
+    // address (AssayEvaluator) may, so the kernel reverts Unauthorized while the job is Submitted (judging), WrongStatus
+    // after it is settled. Simulated by default (no gas); --send broadcasts it so the failed tx is on the explorer.
+    const caseId = BigInt(process.argv[3] ?? need("CASE_ID"));
+    const c = await read<{ kernel: Address; jobId: bigint }>("getCase", [caseId]);
+    const kernelAbi = parseAbi(["function complete(uint256 jobId, bytes32 reason, bytes optParams)", "error Unauthorized()", "error WrongStatus()", "error InvalidJob()"]);
+    const args = [c.jobId, `0x${"ab".repeat(32)}`, "0x"] as const;
+    console.log(`  juror ${juror.address} calls kernel ${c.kernel}.complete(job ${c.jobId}) directly (case ${caseId})`);
+    try {
+      await pub.simulateContract({ account: juror, address: c.kernel, abi: kernelAbi, functionName: "complete", args });
+      console.log("  NOT refused: the juror could settle the job alone");
+      process.exitCode = 1;
+    } catch (e) {
+      const err = e as { walk?: (f: (x: unknown) => boolean) => unknown };
+      const inner = err.walk?.((x) => typeof (x as { data?: { errorName?: string } }).data?.errorName === "string") as { data?: { errorName?: string } } | undefined;
+      console.log(`  refused: kernel reverted ${inner?.data?.errorName ?? (e instanceof Error ? e.message.split("\n")[0] : e)}`);
+    }
+    if (process.argv.includes("--send")) {
+      const wallet = createWalletClient({ account: juror, chain, transport: http(rpc) });
+      const hash = await wallet.writeContract({ address: c.kernel, abi: kernelAbi, functionName: "complete", args, gas: 100_000n });
+      const r = await pub.waitForTransactionReceipt({ hash });
+      console.log(`  sent anyway: ${hash} status=${r.status}`);
+    }
+    return;
+  }
+
+  if (cmd !== "run") throw new Error(`unknown command ${cmd}: register | status | withdraw | withdraw-eth | try-complete <case> | run`);
   const j = await info();
   if (!j.active) throw new Error("juror is not registered or not active: pnpm juror register");
 
