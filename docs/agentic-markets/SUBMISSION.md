@@ -1,6 +1,6 @@
 # ETHGlobal Agentic Markets: submission text (draft)
 
-Draft for the submission form. Fields in _italics_ are filled in after the Sepolia deploy. Edit freely; it is written to
+Draft for the submission form. Fields in _italics_ are filled in after the Sepolia deploy ([RUNBOOK.md](RUNBOOK.md)). Edit freely; it is written to
 be accurate, not to be final.
 
 ## Project name
