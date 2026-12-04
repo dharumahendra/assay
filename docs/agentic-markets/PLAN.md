@@ -527,3 +527,83 @@ besar sekali.
 - [ ] Video 2–4 menit, ≥720p, suara sendiri, tidak dipercepat, tanpa TTS
 - [ ] Tidak ada secret di repo atau bundle web (`scan-bundle` CI hijau)
 - [ ] Submit sebelum Minggu 6 Des 12:00 EST (Senin 7 Des 00:00 WIB)
+
+---
+
+## 10. Review terhadap pemenang Solana "Stocklana" (4 Des 2026)
+
+Pembanding (hackathons.solana.com/leaderboard, semuanya dari Stocklana: $126k, 604 submission):
+- Roster Finance (juara 1, $35k): opsi saham tokenized, settlement tanpa oracle, 14 market live.
+- Draw (juara 2, $20k): pakai saham tokenized untuk membayar tanpa menjualnya; satu transaksi atomik; diverifikasi di
+  fork mainnet.
+- Tearsheet (bounty Tessera, $6k, #3 di leaderboard).
+- Xorr Finance dan CRESCO (juara 3, masing-masing $15k).
+
+Rubrik Stocklana punya satu pertanyaan: *apakah ini bisa jadi aplikasi nyata yang benar-benar dipakai orang?* Yang
+dinilai: user dan masalah nyata, demo end-to-end, alasan memakai chain ini, dan kualitas eksekusi. Proyek dibandingkan
+dengan kondisi repo dan demo `/evm` per 4 Des.
+
+### 10.1 Skor (rubrik Stocklana, 1–10)
+
+| | Roster | Draw | Tearsheet | Assay |
+|---|---|---|---|---|
+| User dan masalah nyata | 9 | 9 | 7 | 6: masalah nyata dan terdokumentasi, tapi belum ada user luar |
+| Demo end-to-end | 9 | 9 | 8 | 8: dua case Sepolia lengkap dengan link tx |
+| Alasan memakai chain ini | 9 | 8 | 9 | 6: belum ada bagian "Why Ethereum" |
+| Kualitas eksekusi dan rekayasa | 9 | 8,5 | 8 | 8,5: 41 tes Foundry, e2e tanpa kunci, vektor Solidity↔TS, verifikasi di browser |
+| Jujur dan bisa dicek | 8 | 9 | 9 | 9: Limits, flag `independent` on-chain, related work menyebut ThoughtProof |
+| Siap dipakai (mainnet, uang asli) | 9 | 8 (fork) | 8 | 4: testnet, mock USDC, 2 job dari kunci sendiri |
+| **Kesan total** | **~9** | **~8,5** | **~8** | **~7** |
+
+### 10.2 Kelemahan (urut prioritas)
+
+| # | Kelemahan | Perbaikan | Redeploy? |
+|---|---|---|---|
+| K1 | **Flag `independent` bisa dipalsukan (Sybil).** `registerJuror` menjadikan `msg.sender` sebagai operator, jadi satu orang dengan tiga alamat dan tiga bond mendapat `independent = true`. Flag itu berarti "tiga alamat operator berbeda", bukan "tiga pihak berbeda". | Sekarang: README, NatSpec dan UI menyebut flag ini *self-declared, not Sybil-resistant*; label UI untuk `true` jadi "3 distinct operator addresses", bukan "Independent". Nanti, salah satu dari: gerbang operator (atestasi EAS dari pihak yang dikenal, atau allowlist yang jujur disebut terpusat), proof of personhood, atau bond lebih besar ditambah slashing korelasi. | Tidak untuk dokumen dan UI. Ya untuk gerbang. |
+| K2 | Headline berbunyi "decentralized AI jury", padahal deployment live dijalankan 1 operator. | Ganti headline sampai ada case `independent = true` dengan operator luar yang nyata. Atau rekrut 2 operator luar (Discord ETHGlobal, teman) untuk satu case Sepolia. | Tidak |
+| K3 | Tidak ada user maupun uang asli. Baru 2 job, keduanya antara kunci sendiri, dibayar dengan mock USDC. Ketiga pembanding live di mainnet atau diverifikasi di fork mainnet. | Demo di fork Base dengan kernel ERC-8183 yang benar-benar dipakai (Virtuals ACP), kalau interfacenya cocok. Cek dulu; kalau tidak cocok, cukup adapter tipis. | Tidak (deploy di fork) |
+| K4 | Eval terlalu kecil. 0 dari 8 injeksi lolos berarti batas atas 95% masih sekitar 31–37%. Ketiga model sama-sama model "flash" atau menengah dari satu provider inference, jadi kesalahannya cenderung berkorelasi. | Perluas ke ≥100 varian injeksi (template dari benchmark publik seperti AgentDojo atau BIPIA). Laporkan tingkat lolos-injeksi dan salah-tolak beserta interval kepercayaannya. Satu juri sebaiknya dari keluarga model atau provider lain. | Tidak |
+| K5 | Provider menanggung kegagalan juri. Kalau dua kali tidak kuorum, job di-`reject` dan client di-refund, sehingga provider yang sudah bekerja tidak dibayar. Bond hasil slashing malah masuk `treasury` milik owner. | Slashing karena no-show dialihkan ke provider (pada kasus no-quorum), dengan aturan "kegagalan juri tidak pernah dibebankan ke provider". Untuk hackathon cukup dicatat di Limits. | Ya |
+| K6 | Biaya: Assay ≈ ¾ gas job (5,3 juta dari total sekitar 7 juta di Sepolia). Penjelasan kenapa angka Sepolia 3,5× angka anvil masih kabur, sehingga juri bisa curiga ada salah ukur. | Sebut penyebabnya secara persis (fork atau EIP mana), lalu jalankan anvil dengan hardfork yang sama dengan Sepolia supaya kedua kolom sebanding. Nanti: commit bertanda tangan EIP-712 yang dikirim sekaligus (6 tx jadi 1–2); reveal disimpan sebagai event, bukan storage. | Tidak untuk dokumen. Ya untuk optimasi. |
+| K7 | Bagian "What the author did" di `AI_USAGE.md` masih placeholder, sementara file itu menyatakan AI menulis seluruh diff dan menjalankan deploy. Aturan ETHGlobal: proyek yang seluruhnya dibuat AI berisiko kehilangan kelayakan partner prize dan finalis. | Penulis mengisi bagian itu dengan kata-katanya sendiri, dan benar-benar mengerjakan sebagian sendiri: review kontrak, narasi video, pemilihan case, rekrut operator. | Tidak |
+| K8 | `/evm` membaca langsung dari RPC publik tanpa fallback, jadi kalau RPC kena rate-limit saat live judging halamannya kosong. Meta description `/evm` masih "Trust layer for NEAR's AI Agent Market". | Snapshot event yang di-commit ke repo, dipakai sebagai fallback dengan label "snapshot @ block N" vs "live" (pola Tearsheet). Perbaiki metadata halaman. | Tidak |
+| K9 | README bilang "only sets evaluator", padahal integrasi butuh 4 tx: approve fee, `createJob`, `registerCase`, `fund`. | Snippet 3 baris dan helper `protect()` di contoh. Batch lewat EIP-5792 `wallet_sendCalls` supaya cukup satu konfirmasi. | Tidak |
+| K10 | Pitch baru dimengerti orang yang paham ERC-8183, dan belum ada bagian "Why Ethereum". | Satu kalimat yang berpusat pada hasil untuk user (lihat 10.3 A1), ditambah paragraf "Why Ethereum": kernel ERC-8183 hidup di EVM (Virtuals ACP di Base), registry ERC-8004 ada di alamat yang sama di banyak chain, ENS untuk nama agen, likuiditas Uniswap supaya juri bisa membayar gas sendiri. | Tidak |
+
+### 10.3 Ide dari pemenang yang diadopsi
+
+| # | Sumber | Versi Assay | Biaya |
+|---|---|---|---|
+| A1 | Draw: "Spend your tokenized shares without selling them." | Kalimat pembuka yang berpusat pada hasil, misalnya: *"Pay an AI agent only when the work passes: three AI jurors check it against criteria locked before work starts, and a deliverable can't talk them into yes."* | Kecil |
+| A2 | Draw: bagian "What's real, and what isn't" | Tabel dua kolom: nyata di Sepolia vs disimulasikan (mock USDC, kunci sendiri, 1 operator, `prevrandao`). | Kecil |
+| A3 | Roster: "A halt can never trap a holder". Xorr: kill switch tetap jalan walau server mati. | Jaminan di bagian atas README: *kalau Assay hilang, client tetap mendapat uangnya kembali saat expiry lewat `claimRefund`, yang di ERC-8183 tidak bisa diblokir hook atau evaluator* (sudah dites sebagai invariant 5). | Kecil |
+| A4 | Xorr: audit trail berisi setiap aksi *dan setiap penolakan*. CRESCO: "The UI is not the guard." | Tabel **Refusals**: `fund` sebelum kriteria dikunci, juri memanggil `complete`, double commit, reveal yang tidak cocok, `finalize` terlalu awal, operator yang sama dua kali. Masing-masing dengan tx gagal di Sepolia atau nama tes Foundry. | Kecil |
+| A5 | CRESCO: ALLOW / REFUSE / PENDING / UNKNOWN, "fail closed, not fake success" | Tampilkan keempat hasil (Completed / Rejected / No-quorum / Voided) di UI beserta apa artinya bagi uang client, provider dan juri. | Kecil |
+| A6 | Tearsheet: dibangun supaya tetap hidup selama judging | Lihat K8. Tambah halaman Method yang bertanggal dan bersumber: angka 92 job, cara mengukur gas, eval. | Sedang |
+| A7 | Tearsheet: `/api/agent/marks?threshold=30` | `/api/evm/jurors?minAgreement=…` dan `/api/evm/cases/:id` dalam JSON untuk agen, dirujuk dari `skill.md`. | Kecil |
+| A8 | Draw: embed 2 baris dan transaksi atomik | Lihat K9: `assay.protect({ kernel, provider, budget, criteria })` dengan EIP-5792. | Sedang |
+| A9 | Roster: tes invariant dengan urutan acak | Handler `StdInvariant` di Foundry (register/commit/reveal/finalize/claimRefund acak). Invariant: token terjaga, case tidak settle dua kali, owner tidak bisa memindahkan escrow. Saat ini kelima invariant baru berupa unit test. | Sedang (hanya tes) |
+| A10 | Roster dan Xorr: video pitch dan video teknis dipisah | Video pitch 2 menit (masalah → case B injeksi ditolak → jaminan A3) dan video teknis 4 menit. | Sedang |
+| A11 | Roster: API quote/buy dengan potongan untuk referrer | Field `referrer` di `registerCase`: marketplace yang mengarahkan job mendapat x bps dari fee juri. Ini memberi marketplace alasan untuk integrasi (menjawab masalah pasar kecil). | Ya (redeploy) |
+| A12 | Draw: fee payer menanggung gas wallet yang tidak punya SOL | Paymaster atau EIP-7702 supaya agen baru bisa membuat job terlindungi tanpa ETH. | Pasca-hackathon |
+
+### 10.4 Urutan kerja sampai deadline
+
+- **P0, tanpa redeploy (hari ini sampai Sabtu):**
+  - K7 (penulis)
+  - K1 bagian dokumen dan UI
+  - K2, K8, K10
+  - A1–A5
+- **P1, kalau sempat:**
+  - 2 operator luar untuk satu case `independent = true`
+  - perluasan eval (K4)
+  - dua video (A10)
+  - tes invariant (A9)
+  - demo di fork Base (K3)
+- **P2, pasca-hackathon, butuh redeploy kontrak:**
+  - K5, gerbang operator untuk K1, A11
+  - commit EIP-712 yang dikirim sekaligus, VRF
+  - paymaster, mainnet L2
+
+Mengubah kontrak sekarang berarti deploy ulang dan mengulang ENS juri serta kedua case showcase. Itu tidak sebanding dengan
+sisa waktu, jadi untuk hackathon perubahan kontrak cukup dicatat di Limits.
