@@ -11,17 +11,22 @@ Everything below runs without API keys, a wallet or network access to the market
 | Step | Command | Expected |
 |---|---|---|
 | Install | `pnpm install` (Node ≥ 20, pnpm 9 via `corepack enable`) | completes; native build of better-sqlite3 |
-| Tests | `pnpm test` | 134 TypeScript tests pass across shared, jury, workers, api, web |
+| Tests | `pnpm test` | 156 TypeScript tests pass across shared, jury, workers, api, web (web: MCP, ledger, status) |
 | Data | `pnpm load:snapshot` | 691 agents, 142 scored, M1 64.1% (760/1185), M4 79.5% (549/691) |
 | Jury eval | `pnpm eval --recorded` | quorum 24/24, injection false-PASS 0%, writes `eval/report-replay.md` |
 | App | `pnpm dev` → http://localhost:3000 | Insights, Jobs, Agents, Protected Jobs, Jury pages render from the snapshot |
 | API | `curl localhost:8787/api/health` · `curl localhost:8787/skill.md` | `{"ok":true,"status":"ok","mode":"snapshot",…}`; the agent guide |
 | Contract | `cargo test` in `contracts/juri` (host needs a linker; `contracts/Dockerfile.build` otherwise) | 51 unit tests |
 | Sandbox e2e | `pnpm e2e` (Linux/macOS) | Protected Job released for a good report, refunded for an injected one |
+| EVM contracts | `cd contracts/evm && forge test` (Foundry; `git clone --recurse-submodules`) | 63 tests pass (15 appeal tests, 6 invariants); `FOUNDRY_INVARIANT_RUNS=300 FOUNDRY_INVARIANT_DEPTH=100 forge test --match-contract Invariant` also passes |
+| EVM e2e | `pnpm e2e:evm` (anvil from Foundry) | `PASSED`: case 1 Completed after the appeal window, case 2 Rejected, appealed by the provider and upheld by an all-new jury, 9 equal fees of 333333 |
+| EVM live | `curl https://assay-near.vercel.app/api/evm/status` · `POST /api/mcp` (`tools/list`) | `"level":"ok"` with each check; six MCP tools |
 
 Hosted copy of the app: https://assay-near.vercel.app (API on Railway, same snapshot). Settled testnet jobs to
 inspect: `/protected/6` (injected deliverable, Refunded) and `/protected/8` (10/10 criteria, Released); each has
-"Verify against chain" and NearBlocks links. The README table "Claim → evidence" maps every claim to a file, test or
+"Verify against chain" and NearBlocks links. On Ethereum Sepolia: `/evm/1` (Completed after the appeal window) and
+`/evm/2` (appealed, upheld, Rejected), `/evm/ledger`, `/evm/status`; hard questions with evidence:
+[docs/HARD-QUESTIONS.md](docs/HARD-QUESTIONS.md). The README table "Claim → evidence" maps every claim to a file, test or
 transaction.
 
 What needs keys and is not expected to work from a clean clone: LIVE market sync (`MARKET_API_KEY`), the live jury

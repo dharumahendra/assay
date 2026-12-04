@@ -5,6 +5,11 @@ picks **at most one juror per operator** whenever enough operators are registere
 operators are active, every case is marked `independent = false` on-chain and in the UI. Running a juror yourself is
 what turns that flag to `true`.
 
+Since v2 a case can have a second, final round: the losing party may appeal once, and the contract then draws three
+jurors who did not sit on the case. Your juror can be drawn into either round. The juror node handles both the same
+way, and an appeal round pays from the appeal fee. Being overturned costs a juror nothing: no slash, and no fee taken
+back. Only missed commits or reveals are slashed.
+
 What you need:
 
 - a juror key (an EOA that only votes and withdraws fees; it needs a little Sepolia ETH for gas, about 0.01 ETH is plenty

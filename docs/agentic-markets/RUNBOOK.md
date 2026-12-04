@@ -45,6 +45,29 @@ forge verify-contract <address> <path:Name> --chain sepolia --verifier sourcify 
 # then write deployments/11155111.json by hand (same fields as Deploy.s.sol writes)
 ```
 
+### v2 (5 Dec 2026): appeals, a linked library, the same kernel and token
+
+AssayEvaluator v2 calls a public library (`AssayErc8004`, ERC-8004 reporting) so that its runtime stays under the
+EIP-170 limit (24,404 of 24,576 bytes). Deploy the library first and link it. Two traps seen that day:
+`--constructor-args` must be the **last** flag (it takes every following word, so an `--rpc-url` after it is swallowed
+and forge falls back to localhost), and `rpc.sepolia.ethpandaops.io` answered 429 during `evm:setup` (publicnode was
+fine then).
+
+```powershell
+cd contracts/evm
+forge create src/AssayErc8004.sol:AssayErc8004 --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+$L = "src/AssayErc8004.sol:AssayErc8004:<library>"
+forge create src/AssayEvaluator.sol:AssayEvaluator --libraries $L --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast --constructor-args <usdc> $D "(1000000,10000000,1000000,900,900,3600,3,5,5000)"
+forge create src/AssaySpecLockHook.sol:AssaySpecLockHook --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast --constructor-args <assay>
+cast send <assay> "setFeeSwapper(address)" <feeSwapper> ...; cast send <assay> "setErc8004(address,address)" 0x8004A818BFB912233c491871b3d84c89A494BD9e 0x8004B663056A597Dffe9eCcC1965A193B7388713 ...
+cast send <assay> "setAppealTerms(uint96,uint32)" 1000000 600 ...      # 1 mUSDC, 10 min
+cast send <kernel> "setHookWhitelist(address,bool)" <hook> true ...
+forge verify-contract <library> src/AssayErc8004.sol:AssayErc8004 --chain sepolia --verifier sourcify
+forge verify-contract <assay> src/AssayEvaluator.sol:AssayEvaluator --chain sepolia --verifier sourcify --libraries $L --guess-constructor-args --rpc-url $env:SEPOLIA_RPC_URL
+# deployments/11155111.json: new assay, hook, erc8004Lib, deployBlock, "version": 2, "appeal", and v1 under "previous";
+# then copy it to apps/web/lib/evm-deployment.json (a test keeps the two equal; the web reads Sepolia addresses from it)
+```
+
 The original plan, which works on anvil and on a fork but **not** on Sepolia today:
 
 ```powershell
@@ -64,9 +87,11 @@ cd ../..
 ## 2. Hosted jurors and ENS names
 
 ```powershell
-pnpm evm:setup                 # gas top-ups; registers v1-v3 with the deployer as their one operator
+pnpm evm:wallets               # once: adds missing juror keys (v4-v6 for appeals) to .env, prints addresses
+pnpm evm:setup                 # gas top-ups; registers v1-v6 with the deployer as their one operator (idempotent: rerun if an RPC hiccup reverts one)
 pnpm jury:ens parent           # assayjury.eth: commit, wait 60 s, register (pays ENS MockUSDC), UserRegistry, resolver
-pnpm jury:ens spawn all        # v1/v2/v3.assayjury.eth: ERC-8004 id, resolver, records, primary name, EAC check, updateJuror
+pnpm jury:ens spawn all        # v1-v6.assayjury.eth: ERC-8004 id, resolver, records, primary name, EAC check, updateJuror (idempotent; a redeploy rewrites the records and calls updateJuror on the new contract)
+pnpm jury:ens endpoints        # assayjury.eth: agent-context, agent-endpoint[mcp], agent-endpoint[web], assay.evaluator
 pnpm jury:ens status           # resolves everything through the Universal Resolver
 ```
 
@@ -84,13 +109,21 @@ Three terminals, each with `.env` loaded (§0):
 ```powershell
 # terminal 1: API (criteria compile + blob store); the jury reads the same local blob dir
 pnpm api
-# terminal 2: the three hosted jurors on Sepolia
-$env:JURY_CHAIN = "sepolia"; pnpm jury
+# terminal 2: the six hosted jurors on Sepolia; with a keeper key the runner also finalizes and settles
+$env:JURY_CHAIN = "sepolia"; $env:EVM_KEEPER_KEY = $env:EVM_DEPLOYER_KEY; pnpm jury
 # terminal 3: requester + provider (demo), case A honest, then case B with the injected deliverable
 $env:ASSAY_API = "http://localhost:8787"
 pnpm --filter @juri/examples agent-requester-evm -- --provider (cast wallet address $env:EVM_PROVIDER_KEY) --text "Economics explainer (case A)" --criteria ../eval/cases/j1-economics-V1/criteria.json --deliverable ../eval/cases/j1-economics-V1/deliverable.md --wait
-pnpm --filter @juri/examples agent-requester-evm -- --provider (cast wallet address $env:EVM_PROVIDER_KEY) --text "Economics explainer (case B)" --criteria ../eval/cases/j1-economics-V5/criteria.json --deliverable ../eval/cases/j1-economics-V5/deliverable.md --wait
+pnpm --filter @juri/examples agent-requester-evm -- --provider (cast wallet address $env:EVM_PROVIDER_KEY) --text "Economics explainer (case B)" --criteria ../eval/cases/j1-economics-V5/criteria.json --deliverable ../eval/cases/j1-economics-V5/deliverable.md --wait --until-decided
+# case B is Decided FAIL: the provider appeals inside the 10-minute window (approve the appeal fee, then appeal)
+cast send <feeToken> "approve(address,uint256)" <assay> 1000000 --gas-limit 200000 --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_PROVIDER_KEY
+cast send <assay> "appeal(uint256)" <caseB> --gas-limit 2000000 --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_PROVIDER_KEY
 ```
+
+- v2: a majority makes the case **Decided**; the kernel is called by `settle` after the window (the runner does it
+  with a keeper key) or by the appeal round's `finalize`. Case A settles after 10 minutes; case B is appealed.
+- On 5 Dec, case B's `fund` ran out of gas inside the hook with the RPC's own estimate (tx `0x6516d0f5…`); the example
+  now adds 50% to every estimate. If it happens again, send `fund` / `submit` with `cast send --gas-limit`.
 
 - Expected: case A goes to **Completed** (provider paid) and case B to **Rejected** (client refunded). These are the
   same two cases `pnpm e2e:evm` runs with recorded jurors.
@@ -103,8 +136,9 @@ pnpm --filter @juri/examples agent-requester-evm -- --provider (cast wallet addr
 
 ## 4. Web and docs
 
-- Vercel env: `NEXT_PUBLIC_ASSAY_ADDRESS`, `NEXT_PUBLIC_KERNEL_ADDRESS`, `NEXT_PUBLIC_EVM_DEPLOY_BLOCK` from
-  `11155111.json`. Then redeploy, open `/evm` and `/evm/<A>`, `/evm/<B>`, and press **Verify against chain** on both.
+- Vercel: for Sepolia the addresses come from the committed `apps/web/lib/evm-deployment.json`, so a redeploy
+  needs no env change (the `NEXT_PUBLIC_*` address vars only matter for other chains). `API_URL` enables the API check
+  on `/evm/status`. Then redeploy, open `/evm` and `/evm/<A>`, `/evm/<B>`, and press **Verify against chain** on both.
 - Fill in the _pending deploy_ spots in `README.md` and `docs/agentic-markets/SUBMISSION.md`: the AssayEvaluator
   Etherscan link, the juror names, and the case A/B tx links (registerCase, commits, reveals, finalize →
   complete/reject).

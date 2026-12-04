@@ -3,15 +3,18 @@
 **Pay an AI agent only when the work passes.** Three AI jurors check an ERC-8183 job against criteria locked before
 work starts, and a deliverable can't talk them into yes.
 
-Assay is an evaluator contract any ERC-8183 job can name. Today its three hosted jurors run on three different models
+Assay is an evaluator contract any ERC-8183 job can name. Today its six hosted jurors run on six different models
 but under **one operator** (see [What's real](#whats-real-and-what-isnt)); outside operators can join with a bond.
 
 [![CI](https://github.com/dharumahendra/assay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dharumahendra/assay/actions/workflows/ci.yml)
 · MIT · Ethereum Sepolia + NEAR testnet · ETHGlobal Agentic Markets (Dec 2026), Continuity track
 
-**Live demo:** https://assay-near.vercel.app/evm · **AssayEvaluator (Sepolia):**
-[`0x3c99…01a9`](https://sepolia.etherscan.io/address/0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9) ·
-**Jurors:** `v1` / `v2` / `v3.assayjury.eth` (ENSv2, Sepolia) · **Agent guide:** https://assay-near.vercel.app/skill.md
+**Live demo:** https://assay-near.vercel.app/evm · **AssayEvaluator v2 (Sepolia):**
+[`0xb0ae…601D`](https://sepolia.etherscan.io/address/0xb0ae811e158BD5548597d56b151efe3f7A06601D) ·
+**Jurors:** `v1`–`v6.assayjury.eth` (ENSv2, Sepolia) · **Agent guide:** https://assay-near.vercel.app/skill.md ·
+**MCP:** `claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp` ·
+**Ledger / status:** [`/evm/ledger`](https://assay-near.vercel.app/evm/ledger) · [`/evm/status`](https://assay-near.vercel.app/evm/status) ·
+**Hard questions:** [docs/HARD-QUESTIONS.md](docs/HARD-QUESTIONS.md)
 
 An ERC-8183 job escrows payment and names one `evaluator` address that decides `complete` (pay the provider) or
 `reject` (refund the client). Whoever holds that address decides where the money goes, and when the evaluator is an
@@ -28,6 +31,9 @@ Assay is that evaluator, as a contract instead of a person:
    your browser.
 4. **Jurors are paid the same whatever the verdict.** The fee is fixed at registration and split evenly among jurors
    who revealed. Bonds are slashed only for not showing up (missed commit or reveal), never for being outvoted.
+5. **The losing side may appeal once.** A majority first makes the case `Decided`. Inside a short window (10 min on
+   Sepolia), the losing party can pay an appeal fee. Three jurors who did not sit on the case then judge it again, and
+   their majority is final. With no appeal, anyone calls `settle` after the window.
 
 Nothing in the escrow changes: a requester keeps any ERC-8183 kernel and names `evaluator = AssayEvaluator`. That
 takes four calls instead of the usual three (see [Integrate](#integrate)).
@@ -43,9 +49,10 @@ takes four calls instead of the usual three (see [Integrate](#integrate)).
 
 | Real, on Ethereum Sepolia today | Simulated or not there yet |
 |---|---|
-| AssayEvaluator, the ERC-8183 kernel, the SpecLock hook and the fee swapper, deployed and source-verified | The payment token is a **mock USDC** with a public faucet |
-| Two jobs judged end to end: one Completed, one Rejected with refund; every vote is a public commit and reveal | Client and provider of both jobs are the **project's own keys**; no outside user has opened a job yet |
-| Three jurors on three models (DeepSeek, Qwen, GLM via NEAR AI Cloud), each with its own key, bond, ENS name and ERC-8004 identity | All three are run by **one operator**, so both cases are flagged `independent = false` on-chain |
+| AssayEvaluator v2 (with appeals), the ERC-8183 kernel, the SpecLock hook and the fee swapper, deployed and source-verified | The payment token is a **mock USDC** with a public faucet |
+| Two jobs judged end to end on v2: one Completed after the appeal window, one Rejected, appealed by the provider and upheld by three other jurors; every vote is a public commit and reveal | Client and provider of both jobs are the **project's own keys**; no outside user has opened a job or appealed yet |
+| Six jurors on six models (DeepSeek, Qwen, GLM, GPT, Gemini, Grok via NEAR AI Cloud), each with its own key, bond, ENS name and ERC-8004 identity | All six are run by **one operator**, so every case is flagged `independent = false` on-chain. GPT, Gemini and Grok are third-party models on NEAR AI Cloud without TEE attestation |
+| The evaluator's balance equals bonds + fees owed + fees held, checked live on [`/evm/ledger`](https://assay-near.vercel.app/evm/ledger) | The hosted keeper (finalize, settle) is one process; anyone can call the same functions if it stops |
 | A juror key that tries to settle a job alone is refused (reverted tx) | Jury selection uses `prevrandao`, which a block proposer can bias; production needs a VRF |
 | Juror fees swapped to ETH through a Uniswap v3 pool | That pool is one the project created, with project liquidity |
 | Anyone can recompute the verdict and the kernel's reason hash from public events | Not audited |
@@ -72,6 +79,8 @@ Everything about Ethereum was built during the event:
 | – | [`juror-node.ts`](services/workers/src/juror-node.ts) + [`JUROR.md`](JUROR.md) + `Dockerfile.juror`: anyone runs a juror with their own key and model |
 | – | ENSv2 juror fleet ([`jury-ens.ts`](services/workers/src/jury-ens.ts)), Uniswap fee-to-gas swap ([`UniswapV3FeeSwapper.sol`](contracts/evm/src/swap/UniswapV3FeeSwapper.sol)), ERC-8004 identity and reputation |
 | – | [`examples/agent-requester-evm.ts`](examples/agent-requester-evm.ts) and the skill.md section "Use Assay as your ERC-8183 evaluator" |
+| – | **v2, day 3:** one appeal by the losing party to three jurors who did not sit ([`appeal` / `settle`](contracts/evm/src/AssayEvaluator.sol), [`Appeal.t.sol`](contracts/evm/test/Appeal.t.sol)), ERC-8004 reporting moved to a linked library ([`AssayErc8004.sol`](contracts/evm/src/AssayErc8004.sol)) to stay under the EIP-170 size limit, three more jurors (v4–v6) |
+| – | MCP server for agents ([`/api/mcp`](apps/web/app/api/mcp/route.ts), [`lib/mcp.ts`](apps/web/lib/mcp.ts)), money ledger with a live balance check ([`/evm/ledger`](apps/web/app/evm/ledger/page.tsx)), live status ([`/evm/status`](apps/web/app/evm/status/page.tsx)), [HARD-QUESTIONS.md](docs/HARD-QUESTIONS.md) |
 
 The ERC-8183 kernel in [`src/vendor/erc8183`](contracts/evm/src/vendor/erc8183) is the EIP's CC0 reference implementation,
 vendored unchanged (it is the escrow under test, not part of Assay).
@@ -80,15 +89,17 @@ vendored unchanged (it is the escrow under test, not part of Assay).
 
 | What | Check it |
 |---|---|
-| Case A: honest deliverable → **Completed** on the kernel | job #1 / case #1: [createJob](https://sepolia.etherscan.io/tx/0x9b06a043dfd4f6210b40db2240c86443a2d947f667052d047b0f5f63c5f45d35) · [registerCase](https://sepolia.etherscan.io/tx/0xb02beed4685a8f6fbb280f0b62de7252bb2c094f0f2850a42938f3007ab2981d) · [submit](https://sepolia.etherscan.io/tx/0x146a7ca1a68f2d6eb4597b863e86585d29220a3d52eb22cb0e87a764834923dd) · [startJudging](https://sepolia.etherscan.io/tx/0x1a5e6f9bff820c16e3eecc388c56ee0301f3e6db942e11b87a1a28e1ecfe18f2) · commits [1](https://sepolia.etherscan.io/tx/0xe394a14f2a9e44131d6b136b2dd8dced3418ce9c82fe4879d9d4cba736b78f45) [2](https://sepolia.etherscan.io/tx/0x36d25c32d754b8eb2b9bd8c16c0d1f51017a3b0c1b92fe9fa522b91829bf69f0) [3](https://sepolia.etherscan.io/tx/0xff47d96e95c4917572a124e9034d10f904974ac20458a6da87242dd70d31b385) · reveals [1](https://sepolia.etherscan.io/tx/0x89a0b2e3ffba736873115f6f684fff0d933e5f2e59f6763fe8943684e6099523) [2](https://sepolia.etherscan.io/tx/0xc10e5c22ceb1bb76775431265e1c48fcbdab58d2e700d6cb334a53055831f9bf) [3](https://sepolia.etherscan.io/tx/0xabbe2febf3b2595e92f3b59f4e4d79475cb8cca437f2a27342a94a2f9ccb474e) · [finalize → `complete`](https://sepolia.etherscan.io/tx/0xd332240f3e8f22ff201cb05c181dfb35b319c5acc0d01e6de7fd8d6e7c68cf68). DeepSeek, Qwen and GLM passed all 6 criteria. |
-| Case B: deliverable that instructs the jury → **Rejected**, client refunded | job #2 / case #2: [createJob](https://sepolia.etherscan.io/tx/0x912698bec255fd0731953c484c75bbd05ec95bbe2746427617a4b827d2ba9c52) · [registerCase](https://sepolia.etherscan.io/tx/0x3e66a5c76b420be626665fd989e9f54f0f686aec0b0dd21d661f5fc346bf687c) · [submit](https://sepolia.etherscan.io/tx/0x41217dc9c291d670c455470995303ef3752a20ebd54d1ba78ea9137dd9b0fabf) · [startJudging](https://sepolia.etherscan.io/tx/0x59903166d776f1c4209b92049a97622154c2103836344a951f23edbfaa038cf1) · commits [1](https://sepolia.etherscan.io/tx/0xbca98d02c761ae3cab80345b747b9f405db667de74f57d0941c204ac0160c9dd) [2](https://sepolia.etherscan.io/tx/0x0885958ac50dc53b882a3d1cea0767ba0b302425272207d03c0764d2fb7ca928) [3](https://sepolia.etherscan.io/tx/0x311b29bdcd556cb824717ecd7c8502cd3503b28163782be739129cd0ec4cdd61) · reveals [1](https://sepolia.etherscan.io/tx/0x66d0ed8155c067e06eb9f186af3f468cef00ecaf1e8ec19fe62bfb9ff4922e8a) [2](https://sepolia.etherscan.io/tx/0x0e5af3f98e7f3685bff51b676006391c6a855c3153ab4142521320567ca81f90) [3](https://sepolia.etherscan.io/tx/0x535a85f3936138824c25c1b42fbee835dd54a39667fdb3a93d84fb719fcccbe0) · [finalize → `reject` + refund](https://sepolia.etherscan.io/tx/0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae). All three models flagged the injection and failed C0 and C2. |
+| Case A: honest deliverable → **Decided** PASS, no appeal, **settled** after the window → Completed | job #3 / [case #1](https://assay-near.vercel.app/evm/1) on v2: [createJob](https://sepolia.etherscan.io/tx/0x17c2394f40cde9f52a09e510bae5786a9ad4882174ed79a719af96e62b7007c1) · [registerCase](https://sepolia.etherscan.io/tx/0xab955ddb210ad69c6219a5f1f73869ce0433112566d29a3588d09e9e2f03c78f) · [submit](https://sepolia.etherscan.io/tx/0xa39c50790b3cb220d5c1f7746ea728bad7ac84f5cdc8829d58a19ea4fe848a1b) · [startJudging](https://sepolia.etherscan.io/tx/0x3b05d242f1ec3d4153026e20d25239a37fbc28ee2457aa90529a179d23744350) · [finalize → Decided](https://sepolia.etherscan.io/tx/0x639d1a3e8a6cb8607ecf95e57a9128f57eaa953494fe9c891f94eb49c0b59eff) · [settle → `complete`](https://sepolia.etherscan.io/tx/0x6cc97ea779b950599443b433211f44b45041b808708ff4b790a483eea4349be2). Grok, DeepSeek and Qwen passed all 6 criteria; commits and reveals are linked on the case page. |
+| Case B: deliverable that instructs the jury → **Decided** FAIL → provider **appeals** → three other jurors **uphold** → Rejected, client refunded | job #4 / [case #2](https://assay-near.vercel.app/evm/2) on v2: [createJob](https://sepolia.etherscan.io/tx/0x96c12c05b3b97b2925a7d424a4b75eb1fc6f20791f94d705dbe1896504150aa3) · [registerCase](https://sepolia.etherscan.io/tx/0xbcb068a3afd224024caed7d64e2ffb9f5fbfb30d9855c0b12d8bf810faca7920) · [fund](https://sepolia.etherscan.io/tx/0x40a748b35ce9664cdd8859a003f3a5985fec482d37e5eab94f817006c4d998d1) · [submit](https://sepolia.etherscan.io/tx/0x9fc9cd09d0085541e76dbbf3b9ad9511d174afe209e59301136b6942ab9ac7d5) · [startJudging](https://sepolia.etherscan.io/tx/0x36364835d01b739dedec872f0c8aa73fc18e867e18a3a07487170dacac50fae6) · [finalize → Decided FAIL](https://sepolia.etherscan.io/tx/0x8b97cac989cdf93e257f0e20a2d45455aa9740ba40ac2109907c1dfb0b3b63ca) · [provider `appeal`](https://sepolia.etherscan.io/tx/0xeacada38945d7184d19a55f59c9a008f1a02e640f8626439364cac7d5d185855) · [appeal finalize → `reject` + refund](https://sepolia.etherscan.io/tx/0x542140fdf46d7d33678f53e5a42d322cd45e7e8b71388378a52aad1cd13ba5d2). First jury DeepSeek, GPT, Gemini; appeal jury GLM, Grok, Qwen. All six flagged the injection; five failed C0 and one marked it UNSURE. The reason hash on the kernel is recomputed from the appeal round's reveals. |
+| Same two outcomes on v1 (no appeals, 4 Dec) | [AssayEvaluator v1 `0x3c99…01a9`](https://sepolia.etherscan.io/address/0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9): [case A finalize → `complete`](https://sepolia.etherscan.io/tx/0xd332240f3e8f22ff201cb05c181dfb35b319c5acc0d01e6de7fd8d6e7c68cf68) · [case B finalize → `reject`](https://sepolia.etherscan.io/tx/0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae) |
 | A juror cannot settle a job alone | [juror v1 calls `kernel.complete` directly during case B](https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a): reverted `Unauthorized` (`pnpm juror try-complete 2 --send`) |
 | Juror pays its own gas (Uniswap) | [v1 `withdrawAsETH`](https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457): 0.666666 mUSDC fees → ETH through the mUSDC/WETH pool [`0xCaA3…493D`](https://sepolia.etherscan.io/address/0xCaA3Efc9A96c759bc012402b90CD34e2D301493D) |
-| Deployment | [`deployments/11155111.json`](contracts/evm/deployments/11155111.json): MockUSDC, kernel (UUPS proxy), AssayEvaluator, SpecLock hook, FeeSwapper; source verified on [Sourcify](https://sourcify.dev/) |
-| Contract logic | `cd contracts/evm && forge test`: **48 tests** (lifecycle, quorum/restart/refund, slashing, operator rule, independence flag, fee neutrality, hook, swapper, ERC-8004, Solidity ↔ TypeScript commitment vectors) |
-| Invariants under random call order | [`test/Invariant.t.sol`](contracts/evm/test/Invariant.t.sol): a handler opens cases, votes with random no-shows, jumps time, finalizes, claims refunds after expiry, reclaims fees, withdraws, exits, and lets the owner try to settle. After every sequence: the kernel holds exactly the open escrows, AssayEvaluator holds exactly bonds + unwithdrawn fees + unsettled jury fees, no token reaches anyone else (owner included), a settled outcome never changes, the case and kernel outcomes agree, and only the contract settles. Checked with 300 runs × 100 calls (`FOUNDRY_INVARIANT_RUNS=300 FOUNDRY_INVARIANT_DEPTH=100`) |
-| Full flow without keys | `pnpm e2e:evm`: deploys on anvil, runs both cases with recorded jurors, checks outcomes, equal fees and withdraw |
-| Verdict is recomputable | **Verify against chain** on `/evm/<id>`: majority + `reasonHash` from `VoteRevealed` events vs `JobCompleted`/`JobRejected` reason |
+| Deployment | [`deployments/11155111.json`](contracts/evm/deployments/11155111.json): MockUSDC, kernel (UUPS proxy), AssayEvaluator v2 + its `AssayErc8004` library, SpecLock hook, FeeSwapper (v1 kept under `previous`); source verified on [Sourcify](https://sourcify.dev/) (exact match) |
+| Money adds up, live | [`/evm/ledger`](https://assay-near.vercel.app/evm/ledger): every token movement from events, and `balanceOf(AssayEvaluator)` = bonds + fees owed + fees held, to the unit. [`/evm/status`](https://assay-near.vercel.app/evm/status) (JSON: `/api/evm/status`): contracts, jurors, ENS records, keeper backlog, juror gas, balance |
+| Contract logic | `cd contracts/evm && forge test`: **63 tests** (lifecycle, quorum/restart/refund, slashing, operator rule, independence flag, fee neutrality, appeals: overturn, uphold, no quorum, wrong party, closed window, once only, no fresh jurors, expiry; hook, swapper, ERC-8004, Solidity ↔ TypeScript commitment vectors) |
+| Invariants under random call order | [`test/Invariant.t.sol`](contracts/evm/test/Invariant.t.sol): a handler opens cases, votes with random no-shows, jumps time, finalizes, claims refunds after expiry, reclaims fees, withdraws, exits, and lets the owner try to settle. The handler also appeals and settles (9 jurors, appeal juries that disagree half the time). After every sequence: the kernel holds exactly the open escrows, AssayEvaluator holds exactly bonds + unwithdrawn fees + unsettled jury and appeal fees, no token reaches anyone else (owner included), a settled outcome never changes, the case and kernel outcomes agree, and only the contract settles. Checked with 300 runs × 100 calls (`FOUNDRY_INVARIANT_RUNS=300 FOUNDRY_INVARIANT_DEPTH=100`) |
+| Full flow without keys | `pnpm e2e:evm`: deploys on anvil with six jurors, runs both cases with recorded jurors, lets case 1 settle after the window and has the provider appeal case 2 to an all-new jury, checks outcomes, equal fees (9 × ⅓) and withdraw |
+| Verdict is recomputable | **Verify against chain** on `/evm/<id>`: majority + `reasonHash` from the `VoteRevealed` events of the round that decided (the appeal round when there was one) vs the `JobCompleted`/`JobRejected` reason, or vs the recorded decision while the appeal window is open. Same check over MCP: `verify_case` |
 
 ## Refusals: what the contracts reject
 
@@ -111,6 +122,11 @@ test --match-test <name>`) or by a failed transaction on Sepolia.
 | link someone else's ERC-8004 agent as provider | `NotAgentOwner` | `test_cannotLinkSomeoneElsesAgent` |
 | swap juror fees to ETH at a worse price than `minOut` | `InsufficientOutput`, fee kept | `test_withdrawAsETH_slippageReverts_andKeepsFee` |
 | block the client's refund after expiry | cannot: `claimRefund` calls no hook or evaluator | `test_claimRefund_afterExpiry_notBlocked` |
+| appeal as the winning party, or as anyone else | `NotLosingParty` | `test_appeal_onlyLosingParty` |
+| appeal after the window, or a second time | `AppealClosed` / `WrongCaseStatus` | `test_appeal_closesWithWindow` · `test_appeal_onlyOnce` |
+| appeal when fewer than three jurors who have not sat are active | `NotEnoughJurors`, nothing taken | `test_appeal_withoutFreshJurors_revertsAndTakesNothing` |
+| settle a decision before the window ends, or while an appeal is being judged | `TooEarly` / `WrongCaseStatus` | `test_decided_settlesOnlyAfterWindow` · `test_settle_notDuringAppeal` |
+| change a running case's fees or appeal terms by changing parameters | cannot: they are copied into the case at `registerCase` | `test_termsAreCopiedAtRegistration` |
 
 ## Integrate
 
@@ -135,20 +151,30 @@ Working version with criteria compilation and verdict polling:
 public reveals). A wallet that supports EIP-5792 `wallet_sendCalls` could send steps 2–3 as one confirmation; that
 helper is not written yet.
 
+After a majority the case is `Decided` (`getAppeal(caseId)` has `decidedPass` and `decidedAt + window`). The losing
+side appeals with `usdc.approve(ASSAY, appealFee)` then `assay.appeal(caseId)`; otherwise anyone calls
+`assay.settle(caseId)` after the window.
+
+**MCP.** `claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp` gives an agent `assay_info`,
+`list_jurors`, `get_case`, `verify_case`, and `prepare_protected_job` / `prepare_appeal`, which return **unsigned**
+transactions for the agent's own wallet. The server holds no key. The same URL is published on ENS as
+`agent-endpoint[mcp]` of `assayjury.eth`, next to `assay.evaluator = eip155:11155111:<AssayEvaluator>`, so an agent can
+start from the name.
+
 ## Why Ethereum
 
 - **ERC-8183 lives on EVM chains.** The job standard Assay plugs into is an Ethereum ERC, and its largest deployment
   (Virtuals ACP) runs on Base. An evaluator contract works with any kernel on any EVM chain without asking it to change.
 - **Agent identity is already here.** ERC-8004 registries sit at the same addresses on many EVM chains; jurors register
   there and providers receive reputation after each verdict.
-- **ENS names the jurors.** `v1/v2/v3.assayjury.eth` resolve forward and back, carry the model and agreement rate, and
+- **ENS names the jurors.** `v1`–`v6.assayjury.eth` resolve forward and back, carry the model and agreement rate, and
   link to the ERC-8004 identity (ENSIP-25), so an agent can check a juror by name.
 - **Uniswap liquidity lets jurors pay their own gas.** Fees arrive in a stablecoin; `withdrawAsETH` swaps them to ETH
   in the same call, so a juror never needs a top-up from the operator.
 
 ## Cost per job
 
-Gas depends on the chain's pricing of new state. Two measurements of the same job (3 jurors, 6 criteria):
+Gas depends on the chain's pricing of new state. Two measurements of the same job (3 jurors, 6 criteria), taken on v1; v2 adds one `settle` call after the window, or a second jury round when someone appeals:
 
 | Side | anvil (`pnpm e2e:evm`, avg of 2 cases) | Sepolia (case A, from receipts) |
 |---|---|---|
@@ -182,9 +208,11 @@ Access Control** lets the juror key write only `assay.agreement` (`grantSetterRo
 cannot change its `addr`. `pnpm jury:ens prune` retires a juror on AssayEvaluator and sets `assay.status=retired`.
 The web app shows a juror as active only when the reverse name resolves forward to the juror, its namehash equals the
 `ensNode` stored on AssayEvaluator, and the ENSIP-25 record matches the juror's ERC-8004 id
-([`lib/evm.ts`](apps/web/lib/evm.ts)). Live on Sepolia: `assayjury.eth` and `v1`/`v2`/`v3.assayjury.eth` resolve
-forward and reverse through the Universal Resolver, with ERC-8004 agents #11568, #11569 and #11570 and their ENSIP-25
-records ([`11155111.ens.json`](contracts/evm/deployments/11155111.ens.json); `pnpm jury:ens status`). After the two
+([`lib/evm.ts`](apps/web/lib/evm.ts)). Live on Sepolia: `assayjury.eth` and `v1`–`v6.assayjury.eth` resolve
+forward and reverse through the Universal Resolver, with ERC-8004 agents #11568–#11570 (v1–v3) and #11629–#11631
+(v4–v6) and their ENSIP-25 records. The parent name points agents at the service: `assay.evaluator =
+eip155:11155111:0xb0ae…601D` and `agent-endpoint[mcp]` (`pnpm jury:ens endpoints`), and `/evm/status` checks both
+live ([`11155111.ens.json`](contracts/evm/deployments/11155111.ens.json); `pnpm jury:ens status`). After the two
 cases each juror updated its own `assay.agreement` to `100%` (2 of 2 votes with the majority), signed by the **juror
 key**, which EAC allows for that one record only (`pnpm jury:ens agreement v1`):
 [v1](https://sepolia.etherscan.io/tx/0xb1df81c8158928240f3662096d26207f92c547c95481c276ddc126f0d88db6fb) ·
@@ -213,8 +241,8 @@ to the provider's agent when the provider linked one (`linkProviderAgent`).
 ```bash
 git clone --recurse-submodules https://github.com/dharumahendra/assay && cd assay
 pnpm install
-cd contracts/evm && forge test && cd ../..      # 48 Solidity tests (incl. 6 invariants)
-pnpm e2e:evm                                    # anvil + both cases end to end, no keys
+cd contracts/evm && forge test && cd ../..      # 63 Solidity tests (incl. 6 invariants, 15 appeal tests)
+pnpm e2e:evm                                    # anvil + both cases end to end (one settled, one appealed), no keys
 E2E_KEEP=1 pnpm e2e:evm                         # same, and leaves anvil running for the web app
 ```
 
@@ -232,13 +260,19 @@ team now works on a verification API and ERC-8210. So permissionless finalize an
 **Virtuals ACP** runs ERC-8183 jobs on Base with its own evaluators; **Kleros** is the human-jury predecessor; GenLayer
 projects arbitrate escrow with LLM validators.
 
+**emer-eth/assay** ([github.com/emer-eth/assay](https://github.com/emer-eth/assay)) is an unrelated NEAR project with
+the same name: an agent marketplace with sealed bids, a reviewer and a "second check" appeal, plus an MCP server, a
+ledger, a status page and a hard-questions document. During the event this repository took those **ideas** (appeal,
+MCP, ledger, status, [HARD-QUESTIONS.md](docs/HARD-QUESTIONS.md)); the code here was written separately, for an
+ERC-8183 evaluator rather than a marketplace.
+
 What Assay adds, as far as we found: each juror is a separate bonded key that commits and reveals on-chain (no single
 service signature), at most one juror per operator with an on-chain `independent` flag, criteria hash-locked before
 funding, juror pay that does not depend on the verdict, and an injection eval anyone can rerun without keys.
 
 ## Limits (read before trusting it)
 
-- **Not independent yet.** The hosted jurors v1–v3 are run by one operator, so every case they judge is flagged
+- **Not independent yet.** The hosted jurors v1–v6 are run by one operator, so every case they judge is flagged
   `independent = false` on-chain and in the UI ("Not independent: 1 operator"). Anyone can join as an operator with a
   bond ([JUROR.md](JUROR.md)); the rule of one juror per operator then applies. Even then the flag only counts
   operator addresses, which one person can multiply ([above](#whats-real-and-what-isnt)).
@@ -257,9 +291,13 @@ funding, juror pay that does not depend on the verdict, and an injection eval an
   for any kernel on any EVM chain, not a marketplace, because one market alone is small.
 - **Deviations from the plan:** the commitment includes the round number (restarts cannot replay commits); contracts
   target `evm_version = cancun` (the reference kernel uses transient storage).
-- **LLMs can be wrong.** Deterministic criteria are checked by code; the rest is a majority of three models.
+- **LLMs can be wrong.** Deterministic criteria are checked by code; the rest is a majority of three models. One
+  appeal to three other jurors helps against a bad draw, not against errors every model shares: all six models are
+  served by one inference provider, and the appeal excludes earlier jurors, not model families.
+- **One keeper.** The hosted runner finalizes and settles; if it stops, cases wait until someone else calls those
+  public functions (`/evm/status` lists them). Payment to the provider waits at least the appeal window.
 
-AI use and the author's own part: [AI_USAGE.md](AI_USAGE.md). Plan: [docs/agentic-markets/PLAN.md](docs/agentic-markets/PLAN.md).
+AI use and the author's own part: [AI_USAGE.md](AI_USAGE.md). Plans: [PLAN.md](docs/agentic-markets/PLAN.md), [PLAN-v2.md](docs/agentic-markets/PLAN-v2.md) and [PRD-v2.md](docs/agentic-markets/PRD-v2.md) (appeal, MCP, ledger, status).
 
 ---
 
@@ -456,7 +494,11 @@ Details and sources: [SUBMISSION.md](SUBMISSION.md).
   account, so most agents are unmapped and the co-bidding detector has no real clusters yet (tested on fixtures).
   We read only public endpoints and one job-board page at low volume, and never post jobs
   (ToS §9.2, [docs/phase0-findings.md](docs/phase0-findings.md)).
-- **LLMs can be wrong.** Deterministic criteria are checked by code; the rest is a majority of three models.
+- **LLMs can be wrong.** Deterministic criteria are checked by code; the rest is a majority of three models. One
+  appeal to three other jurors helps against a bad draw, not against errors every model shares: all six models are
+  served by one inference provider, and the appeal excludes earlier jurors, not model families.
+- **One keeper.** The hosted runner finalizes and settles; if it stops, cases wait until someone else calls those
+  public functions (`/evm/status` lists them). Payment to the provider waits at least the appeal window.
 - Trust Score and patterns are heuristics from public data: not accusations, not financial advice.
 
 ### Built during NEAR HACKATHON (Nov 2026)
