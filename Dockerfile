@@ -30,6 +30,8 @@ COPY scripts scripts
 COPY data/snapshots data/snapshots
 COPY data/funder-exclude.json data/funder-exclude.json
 COPY eval eval
+# EVM addresses (AssayEvaluator, kernel, fee token): skill.md section 7 and the API read deployments/<chainId>.json
+COPY contracts/evm/deployments contracts/evm/deployments
 # corepack downloads pnpm on first use; do it at build time, not at every start
 RUN pnpm --version
 
