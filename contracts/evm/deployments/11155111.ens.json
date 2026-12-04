@@ -1,0 +1,29 @@
+{
+  "parent": "assayjury.eth",
+  "userRegistry": "0x787D5761FE0dF48521E9A30B8069FffB9d3445fC",
+  "resolver": "0x6E6A6C5d0D5d8AFE03e633Fe427Bd683bb2F93b3",
+  "expiry": 1827886356,
+  "jurors": {
+    "v1": {
+      "name": "v1.assayjury.eth",
+      "address": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+      "erc8004Id": "11568",
+      "resolver": "0x1d76f3bF6b0D6c08119dc84c15f0C731A03a24a4",
+      "subname": true
+    },
+    "v2": {
+      "name": "v2.assayjury.eth",
+      "address": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+      "erc8004Id": "11569",
+      "resolver": "0x3eD18c965EA5c9E667F04b1485d721f3f60F42Ba",
+      "subname": true
+    },
+    "v3": {
+      "name": "v3.assayjury.eth",
+      "address": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+      "erc8004Id": "11570",
+      "resolver": "0x64C59425BA55FC5b690625c9DF36d0088cb796E4",
+      "subname": true
+    }
+  }
+}

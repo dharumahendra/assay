@@ -117,6 +117,9 @@ async function deployProxy(impl: Address, data: Hex): Promise<Address> {
   const salt = BigInt(keccak256(toBytes(`${Date.now()}-${Math.random()}`)));
   const { result, hash } = await send(operator, ENS.factory, factoryAbi, "deployProxy", [impl, salt, data]);
   console.log(`  proxy of ${impl.slice(0, 10)}… at ${result} · ${hash}`);
+  // Load-balanced public RPCs can answer the next eth_call from a node that has not seen this block yet ("returned no
+  // data"), which happened on Sepolia. Wait until the proxy's code is visible before using it.
+  for (let i = 0; i < 30 && !(await pub.getCode({ address: result as Address })); i++) await new Promise((r) => setTimeout(r, 2000));
   return result as Address;
 }
 
