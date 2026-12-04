@@ -14,7 +14,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 const NEXT = resolve(process.argv[2] ?? join(ROOT, "apps/web/.next"));
-const SECRET_ENV = ["NEARAI_API_KEY", "MARKET_API_KEY", "FALLBACK_LLM_API_KEY", "OPENAI_API_KEY", "KEEPER_KEY", "VERIFIER_KEYS_JSON", "NEAR_PRIVATE_KEY"];
+const SECRET_ENV = [
+  "NEARAI_API_KEY", "MARKET_API_KEY", "FALLBACK_LLM_API_KEY", "OPENAI_API_KEY", "KEEPER_KEY", "VERIFIER_KEYS_JSON", "NEAR_PRIVATE_KEY",
+  "EVM_DEPLOYER_KEY", "EVM_CLIENT_KEY", "EVM_PROVIDER_KEY", "EVM_VERIFIER_KEYS_JSON", "EVM_KEEPER_KEY", "JUROR_KEY", "OPERATOR_KEY",
+];
 
 const PATTERNS = [
   ["market agent token", /\baat_[A-Za-z0-9_-]{16,}/g],
@@ -38,6 +41,11 @@ const fileEnv = existsSync(envFile)
 for (const k of SECRET_ENV) {
   const v = process.env[k] || fileEnv[k];
   if (v && v.length >= 12) values.set(k, v);
+  // EVM keys are 0x + 64 hex, the same shape as any tx hash, so no regex for them: look for the exact values instead,
+  // including each key inside a JSON map such as EVM_VERIFIER_KEYS_JSON.
+  for (const [i, h] of [...(v ?? "").matchAll(/(?:0x)?[0-9a-fA-F]{64}/g)].entries()) {
+    values.set(`${k}[${i}]`, h[0].replace(/^0x/, "").toLowerCase());
+  }
 }
 
 if (!existsSync(join(NEXT, "static"))) {
@@ -71,8 +79,9 @@ for (const f of clientFiles) {
       console.log(`HIT ${rel}: ${name}: ${name === "secret env name" ? m[0] : mask(m[0])}`);
     }
   }
+  const lower = text.toLowerCase();
   for (const [k, v] of values) {
-    if (text.includes(v)) {
+    if (text.includes(v) || lower.includes(v)) {
       hits++;
       console.log(`HIT ${rel}: value of ${k}`);
     }
