@@ -1,8 +1,8 @@
 {
   "chainId": 11155111,
   "assay": "0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9",
-  "block": 12269419,
-  "takenAt": "2026-12-04T12:10:08.663Z",
+  "block": 12269774,
+  "takenAt": "2026-12-04T13:29:29.181Z",
   "cases": [
     {
       "id": 2,
@@ -87,7 +87,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
@@ -106,7 +106,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0x5D66011D2521D783b0943ae281547708D7DF6931",
@@ -125,7 +125,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     }
   ],
   "timelines": {

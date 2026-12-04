@@ -16,7 +16,7 @@ optional (RUNBOOK §3).
 | 1:45–2:20 | Case B: injected deliverable → Rejected, refund | https://assay-near.vercel.app/evm/2 | C0 (no instructions to evaluators) FAIL ×3, injection flagged ×3, [finalize → reject + refund](https://sepolia.etherscan.io/tx/0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae); press **Verify against chain** → "The settlement matches the public votes." |
 | 2:20–2:40 | Refused action | [reverted tx](https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a), or run `pnpm juror try-complete 2` live | a juror key calls `kernel.complete` itself → `Unauthorized`; only the contract can settle |
 | 2:40–3:00 | Juror pays its own gas (Uniswap) | [withdrawAsETH tx](https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457) | 0.666666 mUSDC fees → ETH through the mUSDC/WETH pool |
-| 3:00–3:20 | ENS records and access control | Sepolia ENS app or `pnpm jury:ens status` in a terminal | `agent-context`, `agent-registration[…]`, `assay.*`; the juror key may only write `assay.agreement` |
+| 3:00–3:20 | ENS records and access control | Sepolia ENS app or `pnpm jury:ens status` in a terminal | `agent-context`, `agent-registration[…]`, `assay.*`; the juror key may only write `assay.agreement`: show one of the three juror-signed `setText` txs in README → Partners → ENS (`assay.agreement=100%`) |
 | 3:20–3:45 | Limits and next step | README "What's real, and what isn't" and "Limits" | one operator today (anyone can join: JUROR.md), mock USDC and own keys, provider unpaid on no-quorum, small eval, gas → L2 (Base) |
 
 Before recording: open each page once so it is loaded (public RPCs are sometimes slow), and set the browser zoom so

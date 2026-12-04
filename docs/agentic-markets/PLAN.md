@@ -514,18 +514,26 @@ besar sekali.
 
 ## 9. Checklist akhir sebelum submit
 
-- [ ] Track: Continuity "Extend Open Source"; opsi "Finalist and Partner Prizes"
-- [ ] Tag `pre-agenticmarkets` (dd8ac58) dan `agenticmarkets-submission` sudah di-push; riwayat commit kecil-kecil
-- [ ] README: before vs new, link compare, alamat kontrak, link live demo, link tx case A dan B
-- [ ] `AI_USAGE.md`, `PLAN.md`, devlog di repo
-- [ ] `FEEDBACK.md` + form Uniswap terisi (link dicatat di form submission)
-- [ ] Nama ENS juri resolve di Sepolia; demo live tanpa nilai hard-coded
-- [ ] Juri bisa didaftarkan siapa saja (bond); `JUROR.md` teruji dari clone bersih; label independensi di UI dan README
-      sesuai kenyataan
-- [ ] Related work menyebut status ThoughtProof dengan benar; biaya per job tercantum
-- [ ] Case E2E di Tachi Signet dengan link explorer
-- [ ] Video 2–4 menit, ≥720p, suara sendiri, tidak dipercepat, tanpa TTS
-- [ ] Tidak ada secret di repo atau bundle web (`scan-bundle` CI hijau)
+Dicek end-to-end 4 Des 2026 malam (aturan dibandingkan ulang dengan halaman details dan prizes yang live; tidak berubah,
+kecuali Uniswap meminta README menunjuk *baris* kode, sekarang ada).
+
+- [ ] Track: Continuity "Extend Open Source"; opsi "Finalist and Partner Prizes" (penulis, di form)
+- [~] Tag `pre-agenticmarkets` ada di remote; `agenticmarkets-submission` dibuat terakhir (link compare di README 404
+      sampai tag itu ada). 53 commit kecil sejak `pre-agenticmarkets`; yang terbesar adalah ABI hasil generate.
+- [x] README: before vs new, link compare, alamat kontrak, link live demo, link tx case A dan B (24 link tx dicek di
+      Sepolia: semua ada, hanya tx "refused" yang revert, sesuai klaim)
+- [~] `AI_USAGE.md`, `PLAN.md` ada; bagian penulis di `AI_USAGE.md` dan entri devlog 3–6 Des belum (penulis)
+- [~] `FEEDBACK.md` ada; form Uniswap belum (penulis)
+- [x] Nama ENS juri resolve di Sepolia (forward, reverse, ENSIP-25, model, status); `assay.agreement` diperbarui oleh key
+      juri sendiri (3 tx EAC); demo live membaca chain, tanpa nilai hard-coded
+- [~] Juri bisa didaftarkan siapa saja (bond); label independensi di UI dan README sesuai kenyataan. `JUROR.md` dari
+      clone bersih belum diuji ulang dengan operator luar.
+- [x] Related work menyebut status ThoughtProof; biaya per job tercantum dengan penjelasan Glamsterdam
+- [-] Tachi: dibatalkan (bukan salah satu dari 3 partner prize yang dipilih)
+- [ ] Video 2–4 menit, ≥720p, suara sendiri, tidak dipercepat, tanpa TTS (penulis)
+- [x] Tidak ada secret di repo atau bundle web (CI `web-bundle` hijau)
+- [x] Kontrak terverifikasi di Sourcify (6/6 `exact_match`); `forge test` 48, TS 143, `pnpm e2e:evm` lulus; halaman live
+      `/evm`, `/evm/1`, `/evm/2` dengan Verify ✓
 - [ ] Submit sebelum Minggu 6 Des 12:00 EST (Senin 7 Des 00:00 WIB)
 
 ---

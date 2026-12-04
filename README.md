@@ -184,13 +184,24 @@ The web app shows a juror as active only when the reverse name resolves forward 
 `ensNode` stored on AssayEvaluator, and the ENSIP-25 record matches the juror's ERC-8004 id
 ([`lib/evm.ts`](apps/web/lib/evm.ts)). Live on Sepolia: `assayjury.eth` and `v1`/`v2`/`v3.assayjury.eth` resolve
 forward and reverse through the Universal Resolver, with ERC-8004 agents #11568, #11569 and #11570 and their ENSIP-25
-records ([`11155111.ens.json`](contracts/evm/deployments/11155111.ens.json); `pnpm jury:ens status`).
+records ([`11155111.ens.json`](contracts/evm/deployments/11155111.ens.json); `pnpm jury:ens status`). After the two
+cases each juror updated its own `assay.agreement` to `100%` (2 of 2 votes with the majority), signed by the **juror
+key**, which EAC allows for that one record only (`pnpm jury:ens agreement v1`):
+[v1](https://sepolia.etherscan.io/tx/0xb1df81c8158928240f3662096d26207f92c547c95481c276ddc126f0d88db6fb) ·
+[v2](https://sepolia.etherscan.io/tx/0xb9a1394d6905c48853e7fd89499cd57f8f63483c09e8dfc6a0e685a13b690dd2) ·
+[v3](https://sepolia.etherscan.io/tx/0x0d28c40bbfde373cecf30a43629a1a297974942ac53e2d50028eb83fde0e1510).
 
-**Uniswap: self-funding jurors.** Jurors earn fees in a stablecoin but need ETH for gas.
-[`withdrawAsETH(minOut)`](contracts/evm/src/AssayEvaluator.sol) swaps the fee through Uniswap v3
-([`UniswapV3FeeSwapper.sol`](contracts/evm/src/swap/UniswapV3FeeSwapper.sol): SwapRouter02 `exactInputSingle` → WETH
-unwrap) and checks the juror's received ETH against `minOut`; `pnpm juror withdraw-eth` quotes QuoterV2 first and applies
-slippage. [`UniswapSetup.s.sol`](contracts/evm/script/UniswapSetup.s.sol) creates the mUSDC/WETH pool on Sepolia.
+**Uniswap: self-funding jurors.** Jurors earn fees in a stablecoin but need ETH for gas. The integration, line by line:
+
+| What | Code |
+|---|---|
+| Juror calls `withdrawAsETH(minOut)`: fee goes to the swapper, ETH to the juror's payout, received ETH checked against `minOut` (the swapper's return value is not trusted) | [`AssayEvaluator.sol` L372–L385](contracts/evm/src/AssayEvaluator.sol#L372-L385) |
+| Swap: SwapRouter02 `exactInputSingle` mUSDC → WETH with `amountOutMinimum`, then WETH `withdraw` and ETH sent on | [`UniswapV3FeeSwapper.sol` L51–L70](contracts/evm/src/swap/UniswapV3FeeSwapper.sol#L51-L70) |
+| Off-chain quote: QuoterV2 `quoteExactInputSingle`, minus slippage, becomes `minOut` (`pnpm juror withdraw-eth`) | [`juror-node.ts` L90–L105](services/workers/src/juror-node.ts#L90-L105) |
+| Pool: NonfungiblePositionManager `createAndInitializePoolIfNecessary` + full-range `mint` (mUSDC/WETH 0.3%). The live pool was created with the same calls sent one by one with `cast send` (Sepolia gas estimation, see [RUNBOOK §1](docs/agentic-markets/RUNBOOK.md)) | [`UniswapSetup.s.sol` L65–L89](contracts/evm/script/UniswapSetup.s.sol#L65-L89) |
+| Tests: swap pays the payout, slippage reverts and keeps the fee, received ETH is measured | [`FeeSwapper.t.sol`](contracts/evm/test/FeeSwapper.t.sol) |
+| On Sepolia | [`withdrawAsETH` tx](https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457) through pool [`0xCaA3…493D`](https://sepolia.etherscan.io/address/0xCaA3Efc9A96c759bc012402b90CD34e2D301493D) |
+
 Feedback: [FEEDBACK.md](FEEDBACK.md).
 
 **ERC-8004.** Jurors register an identity on the Sepolia IdentityRegistry. After `finalize`, AssayEvaluator emits a
