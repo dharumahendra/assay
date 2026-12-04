@@ -1,12 +1,22 @@
 {
-  "assay": "0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9",
+  "assay": "0xb0ae811e158BD5548597d56b151efe3f7A06601D",
   "chainId": 11155111,
-  "deployBlock": 12266655,
+  "deployBlock": 12271069,
   "feeToken": "0xE139bBF125c077C4493f4a4C22FFD3A0df59224D",
-  "hook": "0x6A7EE4a077D3d069978B0cD5a9529e349813Dc04",
+  "hook": "0x9269F6559Bca2dd0DbFbcFDF859c4Fd69da20236",
   "kernel": "0xBEB0b8d904711cd8429392e49B9403bCE9abA793",
   "kernelImpl": "0x314A0f71448BBb879e48BADb6D087CfB92ADc3Aa",
   "treasury": "0x6fCd2Ca16e36d3235A5919163A4f7a2A4cE30f72",
   "feeSwapper": "0x4113aDf8F4Fd33976CfeB3b3e9a56886e1485f34",
-  "uniswapPool": "0xCaA3Efc9A96c759bc012402b90CD34e2D301493D"
+  "uniswapPool": "0xCaA3Efc9A96c759bc012402b90CD34e2D301493D",
+  "erc8004Lib": "0x9611dA506594F867f9144Ef34d67FECDe5A6651c",
+  "version": 2,
+  "appeal": { "fee": "1000000", "window": 600 },
+  "previous": {
+    "version": 1,
+    "assay": "0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9",
+    "hook": "0x6A7EE4a077D3d069978B0cD5a9529e349813Dc04",
+    "deployBlock": 12266655,
+    "note": "v1 (4 Dec 2026), no appeals. Its two showcase cases stay valid on Etherscan."
+  }
 }

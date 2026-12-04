@@ -24,6 +24,27 @@
       "erc8004Id": "11570",
       "resolver": "0x64C59425BA55FC5b690625c9DF36d0088cb796E4",
       "subname": true
+    },
+    "v4": {
+      "name": "v4.assayjury.eth",
+      "address": "0x18ca1B42666865Db77bCbCC52A0772543111d6A1",
+      "erc8004Id": "11629",
+      "resolver": "0xdd2ED0c7F5aad7FfF54a2431607470f4F335b6e9",
+      "subname": true
+    },
+    "v5": {
+      "name": "v5.assayjury.eth",
+      "address": "0x8D9BE4b725d7aD36c89bB692680bDf935A5decA5",
+      "erc8004Id": "11630",
+      "resolver": "0x5B7D65B32af686EbBE516e06764BE2263BaadC8e",
+      "subname": true
+    },
+    "v6": {
+      "name": "v6.assayjury.eth",
+      "address": "0xad7B74286d185aDA4F7fB000ca4e4d2893480111",
+      "erc8004Id": "11631",
+      "resolver": "0x8c481DE5ad812E43bdFCF969C66ef007578b8Ab3",
+      "subname": true
     }
   }
 }
