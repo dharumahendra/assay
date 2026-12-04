@@ -192,12 +192,28 @@ export function erc7930(chainId: number, address: Address): Hex {
 /** ENSIP-25 text record key linking a name to an ERC-8004 agent. */
 export const ensip25Key = (agentId: bigint | string) => `agent-registration[${erc7930(evmConfig.identityChainId, evmConfig.identityRegistry)}][${agentId}]`;
 
-/** Logs in bounded windows: public RPCs cap eth_getLogs ranges. */
-async function logs<T>(fetch: (from: bigint, to: bigint) => Promise<T[]>, c: PublicClient): Promise<T[]> {
+/**
+ * Logs in bounded windows: public RPCs cap eth_getLogs ranges. The last window ends at the tag "latest", not at a block
+ * number: load-balanced RPCs can serve getBlockNumber and getLogs from different nodes, and a node one block behind
+ * rejects a numeric toBlock above its own head ("block range extends beyond current head"). One retry per window
+ * covers the other transient public-RPC errors.
+ */
+async function logs<T>(fetch: (from: bigint, to: bigint | "latest") => Promise<T[]>, c: PublicClient): Promise<T[]> {
   const latest = await c.getBlockNumber();
   const step = 49_000n;
   const out: T[] = [];
-  for (let from = evmConfig.deployBlock; from <= latest; from += step) out.push(...(await fetch(from, from + step - 1n > latest ? latest : from + step - 1n)));
+  const once = async (from: bigint, to: bigint | "latest") => {
+    try {
+      return await fetch(from, to);
+    } catch {
+      await new Promise((r) => setTimeout(r, 800));
+      return fetch(from, to);
+    }
+  };
+  for (let from = evmConfig.deployBlock; from <= latest; from += step) {
+    const end = from + step - 1n;
+    out.push(...(await once(from, end >= latest ? "latest" : end)));
+  }
   return out;
 }
 

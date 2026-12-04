@@ -38,15 +38,16 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
           </>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="grid gap-6">
+      {/* minmax(0,1fr) + min-w-0: without them the wide vote table sets the grid's min width and the page overflows */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid min-w-0 grid-cols-1 gap-6">
           <Card>
             <CardHead title="Jury" note={ec.round > 0 ? `round ${ec.round + 1} (restarted once)` : undefined} />
             {ec.jury.length === 0 ? (
               <p className="text-muted">Not selected yet: anyone may call startJudging once the provider submits on the kernel.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="-mx-1 overflow-x-auto px-1">
+                <table className="w-full whitespace-nowrap text-sm">
                   <thead>
                     <tr>
                       <th className={th}>Juror</th>

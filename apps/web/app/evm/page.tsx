@@ -58,7 +58,7 @@ export default async function EvmPage() {
             </p>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full whitespace-nowrap text-sm">
               <thead>
                 <tr>
                   <th className={th}>Juror</th>
@@ -107,7 +107,7 @@ export default async function EvmPage() {
             <p className="text-muted">No cases yet. A client opens one with examples/agent-requester-evm.ts.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full whitespace-nowrap text-sm">
                 <thead>
                   <tr>
                     <th className={th}>Case</th>

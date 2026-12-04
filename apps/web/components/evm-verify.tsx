@@ -36,7 +36,10 @@ export function VerifyAgainstChain({ caseId }: { caseId: number }) {
       lines.push({ ok: hashOk, text: `reason on the kernel ${t.kernelReason.reason.slice(0, 18)}… ${hashOk ? "=" : "≠"} recomputed ${v.reasonHash.slice(0, 18)}…` });
       setOut({ state: "done", ok: outcomeOk && hashOk, lines });
     } catch (e) {
-      setOut({ state: "error", message: e instanceof Error ? e.message : String(e) });
+      // viem's message carries the whole request body; the short message and details are what a reader needs
+      const err = e as { shortMessage?: string; details?: string; message?: string };
+      const message = err.shortMessage ? [err.shortMessage, err.details].filter(Boolean).join(" · ") : (err.message ?? String(e));
+      setOut({ state: "error", message: `${message}. Public RPCs fail now and then: press the button again.` });
     }
   };
   return (
@@ -49,11 +52,11 @@ export function VerifyAgainstChain({ caseId }: { caseId: number }) {
       >
         {out.state === "running" ? "Reading the chain…" : "Verify against chain"}
       </button>
-      {out.state === "error" && <p className="mt-3 text-sm text-salmon">{out.message}</p>}
+      {out.state === "error" && <p className="mt-3 break-words text-sm text-salmon">{out.message}</p>}
       {out.state === "done" && (
         <div className="mt-4 space-y-1.5 text-sm">
           {out.lines.map((l, i) => (
-            <p key={i} className="font-mono">
+            <p key={i} className="break-words font-mono">
               <span className={l.ok === null ? "text-faint" : l.ok ? "text-act" : "text-salmon"}>{l.ok === null ? "·" : l.ok ? "✓" : "✗"}</span>{" "}
               {l.href ? <a className="underline" href={l.href} target="_blank" rel="noreferrer">{l.text}</a> : l.text}
             </p>
