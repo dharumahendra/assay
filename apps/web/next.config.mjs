@@ -10,10 +10,11 @@ const config = {
     cfg.resolve.extensionAlias = { ".js": [".ts", ".tsx", ".js"] };
     return cfg;
   },
-  // Browser code calls /api/* on the same origin; Next forwards it to the Juri API.
+  // Browser code calls /api/* on the same origin; Next forwards it to the Juri API. /api/evm/* is served here (read-only
+  // chain data for agents); it is excluded because rewrites run before dynamic routes like /api/evm/cases/[id].
   async rewrites() {
     return [
-      { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
+      { source: "/api/:path((?!evm(?:/|$)).*)", destination: `${API_URL}/api/:path` },
       { source: "/skill.md", destination: `${API_URL}/skill.md` },
     ];
   },

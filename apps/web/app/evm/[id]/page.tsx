@@ -1,29 +1,36 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { IndependencePill, JurorName, StatusPill, usdc } from "@/components/evm";
+import { IndependencePill, JurorName, OUTCOMES, SourcePill, StatusPill, usdc } from "@/components/evm";
 import { VerifyAgainstChain } from "@/components/evm-verify";
 import { Card, CardHead, GhostLink, KV, PageHead, Pill, th } from "@/components/ui";
-import { addrUrl, evmClient, evmConfig, evmConfigured, readCase, readJuror, readTimeline, short, txUrl } from "@/lib/evm";
+import { addrUrl, evmConfig, evmConfigured, short, txUrl } from "@/lib/evm";
+import { loadCase } from "@/lib/evm-data";
 
 export const revalidate = 10;
 const V = ["FAIL", "PASS", "UNSURE"];
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Assay case #${id} · Ethereum` };
+  return {
+    title: `Assay case #${id} · Ethereum`,
+    description: `ERC-8183 job judged by three AI jurors on Assay: per-criterion votes, the settlement on the kernel, and a check you can run against the chain.`,
+  };
 }
 
 export default async function EvmCasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id) || !evmConfigured()) notFound();
-  const c = evmClient();
-  const ec = await readCase(c, Number(id));
-  if (!ec) notFound();
-  const [t, jurors] = await Promise.all([readTimeline(c, ec), Promise.all(ec.jury.map((a) => readJuror(c, a)))]);
+  const data = await loadCase(Number(id));
+  if (!data) notFound();
+  const { ec, t, jurors, source } = data;
   const reveals = t.reveals.filter((r) => r.round === ec.round);
   const commits = t.commits.filter((r) => r.round === ec.round);
   const operators = new Set(jurors.map((j) => j.operator.toLowerCase())).size;
-  const fmtTime = (s: number) => (s ? new Date(s * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "–");
+  // a no-quorum reject settles with an empty result (no majority to report)
+  const outcomeName =
+    ec.status === "Rejected" && t.settled && t.settled.result.length === 0 ? "No quorum" : ec.status;
+  const outcome = OUTCOMES.find((o) => o.status === outcomeName);
+  const fmtTime =(s: number) => (s ? new Date(s * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "–");
 
   return (
     <>
@@ -33,6 +40,7 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
         texture="gridlines"
         aside={
           <>
+            <SourcePill source={source} />
             <StatusPill status={ec.status} />
             {ec.jury.length > 0 && <IndependencePill independent={ec.independent} operators={operators} />}
           </>
@@ -115,6 +123,7 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
             <KV k="Criteria hash" v={`${ec.criteriaHash.slice(0, 14)}…`} mono />
             <KV k="Commit deadline" v={fmtTime(ec.commitDeadline)} />
             <KV k="Reveal deadline" v={fmtTime(ec.revealDeadline)} />
+            {outcome && <p className="mt-2 rounded-2xl border border-rule p-3 text-muted"><span className="font-semibold text-ink">{outcome.status}:</span> {outcome.money}</p>}
             {t.registeredTx && <KV k="Registered" v={<a className="underline" href={txUrl(t.registeredTx)} target="_blank" rel="noreferrer">tx</a>} />}
           </div>
           <div className="mt-5 flex flex-wrap gap-2">

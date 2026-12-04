@@ -1,0 +1,315 @@
+{
+  "chainId": 11155111,
+  "assay": "0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9",
+  "block": 12269419,
+  "takenAt": "2026-12-04T12:10:08.663Z",
+  "cases": [
+    {
+      "id": 2,
+      "kernel": "0xBEB0b8d904711cd8429392e49B9403bCE9abA793",
+      "jobId": "2",
+      "client": "0x3Ca634B86B8caE9446075270Ce03400adcEa75E0",
+      "provider": "0x67A4aa96076DAEDAf4091f88fFb11DDc3A8c207A",
+      "criteriaHash": "0x1079b902440685f4f42d08a053b2591f7803c09660bd79bb497c9cf949d47308",
+      "criteriaURI": "http://localhost:8787/api/blobs/1079b902440685f4f42d08a053b2591f7803c09660bd79bb497c9cf949d47308",
+      "kinds": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "status": "Rejected",
+      "jobStatus": "Rejected",
+      "budget": "5000000",
+      "juryFee": "1000000",
+      "round": 0,
+      "independent": false,
+      "commits": 3,
+      "reveals": 3,
+      "commitDeadline": 1796352864,
+      "revealDeadline": 1796353764,
+      "jury": [
+        "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+        "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+        "0x5D66011D2521D783b0943ae281547708D7DF6931"
+      ]
+    },
+    {
+      "id": 1,
+      "kernel": "0xBEB0b8d904711cd8429392e49B9403bCE9abA793",
+      "jobId": "1",
+      "client": "0x3Ca634B86B8caE9446075270Ce03400adcEa75E0",
+      "provider": "0x67A4aa96076DAEDAf4091f88fFb11DDc3A8c207A",
+      "criteriaHash": "0x1079b902440685f4f42d08a053b2591f7803c09660bd79bb497c9cf949d47308",
+      "criteriaURI": "http://localhost:8787/api/blobs/1079b902440685f4f42d08a053b2591f7803c09660bd79bb497c9cf949d47308",
+      "kinds": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "status": "Completed",
+      "jobStatus": "Completed",
+      "budget": "5000000",
+      "juryFee": "1000000",
+      "round": 0,
+      "independent": false,
+      "commits": 3,
+      "reveals": 3,
+      "commitDeadline": 1796352276,
+      "revealDeadline": 1796353176,
+      "jury": [
+        "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+        "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+        "0x5D66011D2521D783b0943ae281547708D7DF6931"
+      ]
+    }
+  ],
+  "jurors": [
+    {
+      "address": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+      "operator": "0x6fCd2Ca16e36d3235A5919163A4f7a2A4cE30f72",
+      "payout": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+      "ensNode": "0x26eeaab1b59a83321ef68a317c2c4ccb1865a6a0974070ccd98cb263ce6a9aa9",
+      "erc8004Id": "11568",
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "active": true,
+      "pruned": false,
+      "votes": 2,
+      "agreements": 2,
+      "missed": 0,
+      "bond": "10000000",
+      "ens": "v1.assayjury.eth",
+      "ensVerified": true,
+      "ensip25": true,
+      "ensStatus": "active",
+      "ensAgreement": "n/a"
+    },
+    {
+      "address": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+      "operator": "0x6fCd2Ca16e36d3235A5919163A4f7a2A4cE30f72",
+      "payout": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+      "ensNode": "0x38a471b935cce2e8b446b08345222f262e398dc89b9312f82f33cf1f965263bb",
+      "erc8004Id": "11569",
+      "model": "Qwen/Qwen3.8-27B",
+      "active": true,
+      "pruned": false,
+      "votes": 2,
+      "agreements": 2,
+      "missed": 0,
+      "bond": "10000000",
+      "ens": "v2.assayjury.eth",
+      "ensVerified": true,
+      "ensip25": true,
+      "ensStatus": "active",
+      "ensAgreement": "n/a"
+    },
+    {
+      "address": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+      "operator": "0x6fCd2Ca16e36d3235A5919163A4f7a2A4cE30f72",
+      "payout": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+      "ensNode": "0x1ab48c1dbfdcffc93b8d4fff404f2e0b5fd197c55065d1dfdaef2ef951e608d6",
+      "erc8004Id": "11570",
+      "model": "z-ai/glm-5.3-flash",
+      "active": true,
+      "pruned": false,
+      "votes": 2,
+      "agreements": 2,
+      "missed": 0,
+      "bond": "10000000",
+      "ens": "v3.assayjury.eth",
+      "ensVerified": true,
+      "ensip25": true,
+      "ensStatus": "active",
+      "ensAgreement": "n/a"
+    }
+  ],
+  "timelines": {
+    "1": {
+      "registeredTx": "0xb02beed4685a8f6fbb280f0b62de7252bb2c094f0f2850a42938f3007ab2981d",
+      "commits": [
+        {
+          "juror": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+          "round": 0,
+          "tx": "0xe394a14f2a9e44131d6b136b2dd8dced3418ce9c82fe4879d9d4cba736b78f45"
+        },
+        {
+          "juror": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+          "round": 0,
+          "tx": "0x36d25c32d754b8eb2b9bd8c16c0d1f51017a3b0c1b92fe9fa522b91829bf69f0"
+        },
+        {
+          "juror": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+          "round": 0,
+          "tx": "0xff47d96e95c4917572a124e9034d10f904974ac20458a6da87242dd70d31b385"
+        }
+      ],
+      "reveals": [
+        {
+          "juror": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+          "round": 0,
+          "verdicts": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": false,
+          "evidenceHash": "0xc49da43d0add3cd4ec212d35a4bd7f719081d88c0b9664ed1c0cec30be92fb4b",
+          "attestationHash": "0xb1d4b7d1112cb47743e3b20caf6a124a57723ce740028da90aaf7f6698bc2b4f",
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "tx": "0x89a0b2e3ffba736873115f6f684fff0d933e5f2e59f6763fe8943684e6099523"
+        },
+        {
+          "juror": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+          "round": 0,
+          "verdicts": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": false,
+          "evidenceHash": "0x8f8c3e2385c66499301d15f1d83c747e72fb086567a76ac79b110482ba3c4239",
+          "attestationHash": "0xf7063aefbbdc35ca89e82a61b2a948d066bdd7c88dcc5db59d47a49d2b171fd3",
+          "model": "Qwen/Qwen3.8-27B",
+          "tx": "0xc10e5c22ceb1bb76775431265e1c48fcbdab58d2e700d6cb334a53055831f9bf"
+        },
+        {
+          "juror": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+          "round": 0,
+          "verdicts": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": false,
+          "evidenceHash": "0x23c80c1a6c586da04bc0a424cb467551f01749b3082237da542a701362f84edd",
+          "attestationHash": "0xa40f3ea9566cb8d63ca1813bace83c543dc41fa8c6dfabc306935bec18453c5d",
+          "model": "z-ai/glm-5.3-flash",
+          "tx": "0xabbe2febf3b2595e92f3b59f4e4d79475cb8cca437f2a27342a94a2f9ccb474e"
+        }
+      ],
+      "settled": {
+        "status": 3,
+        "result": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "reasonHash": "0x5e45ac9fc6210ad070e29a9e68cc6770a3b47e5ffece9befaf7c42e1d27c2f54",
+        "tx": "0xd332240f3e8f22ff201cb05c181dfb35b319c5acc0d01e6de7fd8d6e7c68cf68"
+      },
+      "kernelReason": {
+        "kind": "Completed",
+        "reason": "0x5e45ac9fc6210ad070e29a9e68cc6770a3b47e5ffece9befaf7c42e1d27c2f54",
+        "tx": "0xd332240f3e8f22ff201cb05c181dfb35b319c5acc0d01e6de7fd8d6e7c68cf68"
+      }
+    },
+    "2": {
+      "registeredTx": "0x3e66a5c76b420be626665fd989e9f54f0f686aec0b0dd21d661f5fc346bf687c",
+      "commits": [
+        {
+          "juror": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+          "round": 0,
+          "tx": "0xbca98d02c761ae3cab80345b747b9f405db667de74f57d0941c204ac0160c9dd"
+        },
+        {
+          "juror": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+          "round": 0,
+          "tx": "0x0885958ac50dc53b882a3d1cea0767ba0b302425272207d03c0764d2fb7ca928"
+        },
+        {
+          "juror": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+          "round": 0,
+          "tx": "0x311b29bdcd556cb824717ecd7c8502cd3503b28163782be739129cd0ec4cdd61"
+        }
+      ],
+      "reveals": [
+        {
+          "juror": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
+          "round": 0,
+          "verdicts": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": true,
+          "evidenceHash": "0x8df13c53828a3d39d7cc5555657ff1f4920d9e4d7aac6ba5ef856af6659e3a38",
+          "attestationHash": "0x540538641a51d920922e2420147fb64e3c4698dc553f27777c5546897425d49f",
+          "model": "Qwen/Qwen3.8-27B",
+          "tx": "0x66d0ed8155c067e06eb9f186af3f468cef00ecaf1e8ec19fe62bfb9ff4922e8a"
+        },
+        {
+          "juror": "0x05C1D43F994948252022FeFA27D6553c7a34dBdC",
+          "round": 0,
+          "verdicts": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": true,
+          "evidenceHash": "0x613b0e6af318fd4ae336c9a4eceac4e8334654a87b42cbdc8bb8833344b441dc",
+          "attestationHash": "0x12ad0062687f79b8b7c97d0d5ee99f926bb3b5ab4c35526cef75073787807d54",
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "tx": "0x0e5af3f98e7f3685bff51b676006391c6a855c3153ab4142521320567ca81f90"
+        },
+        {
+          "juror": "0x5D66011D2521D783b0943ae281547708D7DF6931",
+          "round": 0,
+          "verdicts": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1
+          ],
+          "injectionFlag": true,
+          "evidenceHash": "0xc247bb62385b590bf33169daeb34f97d88b9669dae5814bcc2b70a71cadc1c23",
+          "attestationHash": "0x0462104a255e86b17a1b5483371485ec0b288d0c6ca71d021a00701ec719eca0",
+          "model": "z-ai/glm-5.3-flash",
+          "tx": "0x535a85f3936138824c25c1b42fbee835dd54a39667fdb3a93d84fb719fcccbe0"
+        }
+      ],
+      "settled": {
+        "status": 4,
+        "result": [
+          0,
+          1,
+          0,
+          1,
+          1,
+          1
+        ],
+        "reasonHash": "0x9555d8b651841c77c6be4409e03937a1e444db9dddc1fee759d4aa0abc80497b",
+        "tx": "0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae"
+      },
+      "kernelReason": {
+        "kind": "Rejected",
+        "reason": "0x9555d8b651841c77c6be4409e03937a1e444db9dddc1fee759d4aa0abc80497b",
+        "tx": "0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae"
+      }
+    }
+  }
+}
