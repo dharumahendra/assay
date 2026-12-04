@@ -1,3 +1,4 @@
+import "./load-juror-env.js";
 import "./load-env.js";
 import { assayEvaluatorAbi, mockUsdcAbi } from "@juri/shared";
 import { liveProviderKind, makeProvider } from "@juri/jury";
