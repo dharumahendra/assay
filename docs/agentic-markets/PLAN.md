@@ -626,4 +626,5 @@ sisa waktu, jadi untuk hackathon perubahan kontrak cukup dicatat di Limits.
 | A5 | Selesai: legenda 4 hasil di `/evm`, dan baris "apa yang terjadi pada uang" di panel case. | `OutcomeLegend` |
 | A7 | Selesai: `/api/evm/jurors?minAgreement=&minVotes=&activeOnly=` dan `/api/evm/cases/:id` (dengan `check.matches`), dirujuk dari skill.md. Rewrite `/api/*` ke Railway mengecualikan `/api/evm/`. | `app/api/evm/*`, `next.config.mjs` |
 | K7 | **Penulis.** | `AI_USAGE.md` |
-| P1 (A9, K4, A10, K3, 2 operator luar) | Belum. | |
+| A9 | Selesai. `test/Invariant.t.sol`: handler dengan 15 aksi acak (termasuk juri yang tidak muncul, lompatan waktu, `claimRefund`, owner mencoba settle) dan 6 invariant: kernel memegang tepat escrow terbuka, AssayEvaluator memegang tepat bond + fee belum ditarik + fee case belum settle, tidak ada token ke pihak lain, settlement final, case = kernel, hanya kontrak yang settle. Lulus 300 run × 100 panggilan. Tes smoke memastikan handler benar-benar mencapai Completed, Rejected dan restart. Total 48 tes. | `contracts/evm/test/Invariant.t.sol` |
+| P1 lain (K4, A10, K3, 2 operator luar) | Belum. | |

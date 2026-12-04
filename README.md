@@ -85,7 +85,8 @@ vendored unchanged (it is the escrow under test, not part of Assay).
 | A juror cannot settle a job alone | [juror v1 calls `kernel.complete` directly during case B](https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a): reverted `Unauthorized` (`pnpm juror try-complete 2 --send`) |
 | Juror pays its own gas (Uniswap) | [v1 `withdrawAsETH`](https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457): 0.666666 mUSDC fees → ETH through the mUSDC/WETH pool [`0xCaA3…493D`](https://sepolia.etherscan.io/address/0xCaA3Efc9A96c759bc012402b90CD34e2D301493D) |
 | Deployment | [`deployments/11155111.json`](contracts/evm/deployments/11155111.json): MockUSDC, kernel (UUPS proxy), AssayEvaluator, SpecLock hook, FeeSwapper; source verified on [Sourcify](https://sourcify.dev/) |
-| Contract logic | `cd contracts/evm && forge test`: **41 tests** (lifecycle, quorum/restart/refund, slashing, operator rule, independence flag, fee neutrality, hook, swapper, ERC-8004, Solidity ↔ TypeScript commitment vectors) |
+| Contract logic | `cd contracts/evm && forge test`: **48 tests** (lifecycle, quorum/restart/refund, slashing, operator rule, independence flag, fee neutrality, hook, swapper, ERC-8004, Solidity ↔ TypeScript commitment vectors) |
+| Invariants under random call order | [`test/Invariant.t.sol`](contracts/evm/test/Invariant.t.sol): a handler opens cases, votes with random no-shows, jumps time, finalizes, claims refunds after expiry, reclaims fees, withdraws, exits, and lets the owner try to settle. After every sequence: the kernel holds exactly the open escrows, AssayEvaluator holds exactly bonds + unwithdrawn fees + unsettled jury fees, no token reaches anyone else (owner included), a settled outcome never changes, the case and kernel outcomes agree, and only the contract settles. Checked with 300 runs × 100 calls (`FOUNDRY_INVARIANT_RUNS=300 FOUNDRY_INVARIANT_DEPTH=100`) |
 | Full flow without keys | `pnpm e2e:evm`: deploys on anvil, runs both cases with recorded jurors, checks outcomes, equal fees and withdraw |
 | Verdict is recomputable | **Verify against chain** on `/evm/<id>`: majority + `reasonHash` from `VoteRevealed` events vs `JobCompleted`/`JobRejected` reason |
 
@@ -201,7 +202,7 @@ to the provider's agent when the provider linked one (`linkProviderAgent`).
 ```bash
 git clone --recurse-submodules https://github.com/dharumahendra/assay && cd assay
 pnpm install
-cd contracts/evm && forge test && cd ../..      # 41 Solidity tests
+cd contracts/evm && forge test && cd ../..      # 48 Solidity tests (incl. 6 invariants)
 pnpm e2e:evm                                    # anvil + both cases end to end, no keys
 E2E_KEEP=1 pnpm e2e:evm                         # same, and leaves anvil running for the web app
 ```

@@ -42,8 +42,9 @@ Glamsterdam's EIP-8037 state pricing) of overhead per job, so production belongs
 ## How it's made
 
 - **Solidity / Foundry:** `AssayEvaluator` (jurors, cases, lot drawing, commit-reveal, tally, fee split, slashing,
-  restart-then-refund), `AssaySpecLockHook`, and the EIP-8183 reference kernel vendored unchanged as the escrow. 41
-  Foundry tests, including commitment vectors shared with the TypeScript side.
+  restart-then-refund), `AssaySpecLockHook`, and the EIP-8183 reference kernel vendored unchanged as the escrow. 48
+  Foundry tests, including commitment vectors shared with the TypeScript side and 6 invariants checked over random
+  call sequences (escrow and fees always fully accounted for, settlement final, only the contract settles).
 - **Jury:** the judge prompt, injection pre-scan, deterministic rules and idempotent runner come from Assay's NEAR
   version (Nov 2026); a new viem `Chain` adapter runs the same runner on EVM. Three models on NEAR AI Cloud (TEE),
   attestation hash in every reveal. `juror-node` + `JUROR.md` let anyone run a juror with their own key and model.

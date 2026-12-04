@@ -18,6 +18,13 @@ remappings = [
   "@openzeppelin/contracts-upgradeable/=lib/openzeppelin-contracts-upgradeable/contracts/",
 ]
 
+# test/Invariant.t.sol: random call sequences. Kept small so `forge test` stays quick; deeper:
+# FOUNDRY_INVARIANT_RUNS=500 FOUNDRY_INVARIANT_DEPTH=100 forge test --match-contract AssayInvariantTest
+[invariant]
+runs = 48
+depth = 40
+fail_on_revert = false
+
 [fmt]
 line_length = 120
 
