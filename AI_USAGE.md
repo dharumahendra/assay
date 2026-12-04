@@ -42,7 +42,10 @@ flows on a Sepolia fork. Commits were kept small (one per step) so each can be r
 - Design decisions (evaluator plug-in instead of a new escrow, verdict-neutral fees, one juror per operator, chain and
   partner choices): _…_
 - Contract review, line by line (what was checked, what was changed after review): _…_
-- Sepolia deployment, ENS name and juror setup, the two showcase cases: _…_
+- Sepolia deployment, ENS name and juror setup, the two showcase cases: **run by Claude Code on the author's
+  instruction** (4 Dec 2026), from the author's machine and keys. The author funded the deployer (0.345 Sepolia ETH) and
+  chose to have the AI run it. The AI found and worked around the Sepolia gas-estimation problem
+  (RUNBOOK §1). Author's own notes: _…_
 - Choice of test cases (honest vs injected deliverable): _…_
 - Video narration and submission text: _…_
 

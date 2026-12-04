@@ -29,7 +29,7 @@ browser and compares them with what the kernel recorded. The requester keeps its
 evaluator address.
 
 Honest limits: the hosted jurors are run by one operator, so cases are flagged `independent = false` on-chain until
-other operators join (anyone can, with a bond); testnet only, not audited; about 1.5M gas of overhead per job, so
+other operators join (anyone can, with a bond); testnet only, not audited; 1.5M (anvil) to 5.3M (Sepolia) gas of overhead per job, so
 production belongs on an L2.
 
 ## How it's made
@@ -54,8 +54,15 @@ production belongs on an L2.
 
 - Repo: https://github.com/dharumahendra/assay
 - Live demo: https://assay-near.vercel.app/evm
-- AssayEvaluator on Sepolia: _after deploy_
-- Showcase case A (Completed) / case B (Rejected): _after deploy_
+- AssayEvaluator on Sepolia: https://sepolia.etherscan.io/address/0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9
+- Showcase case A (Completed, finalize):
+  https://sepolia.etherscan.io/tx/0xd332240f3e8f22ff201cb05c181dfb35b319c5acc0d01e6de7fd8d6e7c68cf68
+- Showcase case B (Rejected + refund, finalize):
+  https://sepolia.etherscan.io/tx/0x46c527fc0d6a47c132a62541b35cc238fb0b5a61e0bec38b0df51528ff793cae
+- Juror refused when it calls `kernel.complete` itself:
+  https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a
+- Juror fees → ETH via Uniswap: https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457
+- Case pages: https://assay-near.vercel.app/evm/1 and /evm/2 (after the Vercel env is set)
 - Built during the event: https://github.com/dharumahendra/assay/compare/pre-agenticmarkets...agenticmarkets-submission
 - AI usage: [AI_USAGE.md](../../AI_USAGE.md) · Uniswap feedback: [FEEDBACK.md](../../FEEDBACK.md)
 

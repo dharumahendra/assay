@@ -21,6 +21,32 @@ cast balance --ether (cast wallet address $env:EVM_DEPLOYER_KEY) --rpc-url $env:
 
 ## 1. Contracts
 
+> **What happened on 4 Dec 2026.** `forge script` estimates gas with its own local EVM, and on Sepolia creating code
+> and new storage costs about 5× more than that estimate (AssayEvaluator: 35.4M real vs 6.5M estimated). Every
+> creation ran out of gas. `--gas-estimate-multiplier` does not fix it reliably. What worked: one `forge create` per
+> contract (it asks the node for the gas estimate), then `cast send` for the setup calls. The live deployment was made
+> this way; the commands below are the ones that were run. The Uniswap pool was set up the same way, with `cast send`
+> per step instead of `UniswapSetup.s.sol`.
+>
+> Also: `ethereum-sepolia-rpc.publicnode.com` had DNS failures and load-balancer lag (a fresh contract showed "no
+> code" on the next call). `EVM_RPC_URL=https://rpc.sepolia.ethpandaops.io` worked; `EVM_RPC_URL` overrides
+> `SEPOLIA_RPC_URL` for every script.
+
+```powershell
+# what was run (deployer = treasury = $D); forge create picks the gas limit from eth_estimateGas
+cd contracts/evm
+forge create src/mocks/MockUSDC.sol:MockUSDC --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+forge create src/vendor/erc8183/AgenticCommerce.sol:AgenticCommerce --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+forge create lib/openzeppelin-contracts/contracts/proxy/ERC1967/ERC1967Proxy.sol:ERC1967Proxy --constructor-args <impl> (cast calldata "initialize(address,address)" <usdc> $D) --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+forge create src/AssayEvaluator.sol:AssayEvaluator --constructor-args <usdc> $D "(1000000,10000000,1000000,900,900,3600,3,5,5000)" --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+forge create src/AssaySpecLockHook.sol:AssaySpecLockHook --constructor-args <assay> --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY --broadcast
+cast send <kernel> "setHookWhitelist(address,bool)" <hook> true --rpc-url $env:SEPOLIA_RPC_URL --private-key $env:EVM_DEPLOYER_KEY
+forge verify-contract <address> <path:Name> --chain sepolia --verifier sourcify     # per contract, no API key
+# then write deployments/11155111.json by hand (same fields as Deploy.s.sol writes)
+```
+
+The original plan, which works on anvil and on a fork but **not** on Sepolia today:
+
 ```powershell
 cd contracts/evm
 forge script script/Deploy.s.sol --rpc-url sepolia --broadcast --private-key $env:EVM_DEPLOYER_KEY --verify --etherscan-api-key $env:ETHERSCAN_API_KEY
