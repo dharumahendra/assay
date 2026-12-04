@@ -108,5 +108,8 @@ pnpm --filter @juri/examples agent-requester-evm -- --provider (cast wallet addr
 - Fill in the _pending deploy_ spots in `README.md` and `docs/agentic-markets/SUBMISSION.md`: the AssayEvaluator
   Etherscan link, the juror names, and the case A/B tx links (registerCase, commits, reveals, finalize →
   complete/reject).
+- After new cases settle, refresh the fallback the pages show when the RPC fails, and commit it:
+  `services/workers/node_modules/.bin/tsx apps/web/scripts/evm-snapshot.ts` (reads `deployments/<chainId>.json`,
+  writes `apps/web/lib/evm-snapshot.json`; no keys).
 - Last: `pnpm scan:bundle` after `pnpm --filter @juri/web build` (no keys in the browser bundle). Then tag
   `agenticmarkets-submission` and push, only once the owner says so.

@@ -30,7 +30,13 @@ function evmDeployment() {
   const f = resolve(REPO_ROOT, "contracts/evm/deployments", `${id}.json`);
   if (!existsSync(f)) return null;
   const d = JSON.parse(readFileSync(f, "utf8")) as { assay: string; kernel: string; feeToken: string; hook?: string };
-  return { chainId: id, ...d, explorer: process.env.EVM_EXPLORER || "https://sepolia.etherscan.io" };
+  return {
+    chainId: id,
+    ...d,
+    explorer: process.env.EVM_EXPLORER || "https://sepolia.etherscan.io",
+    // the web app serves the read-only /evm pages and /api/evm/* JSON (same URL the ENS juror records point to)
+    web: process.env.ASSAY_WEB_URL || "https://assay-near.vercel.app",
+  };
 }
 
 const app = createApp({

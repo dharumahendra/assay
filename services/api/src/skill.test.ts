@@ -17,5 +17,15 @@ describe("skill.md", () => {
     expect(md).toContain("evaluator = 0xaaaa");
     expect(md).toContain("registerCase(kernel, jobId");
     expect(md).toContain("https://api.test/api/blobs");
+    expect(md).not.toContain("/api/evm/jurors");
+  });
+
+  it("points agents at the web app's JSON when the web URL is known", () => {
+    const md = skillMd({
+      ...base,
+      evm: { chainId: 11155111, assay: "0xaaaa", kernel: "0xbbbb", feeToken: "0xcccc", explorer: "https://x", web: "https://web.test/" },
+    });
+    expect(md).toContain("GET https://web.test/api/evm/jurors?minAgreement=80");
+    expect(md).toContain("GET https://web.test/api/evm/cases/<caseId>");
   });
 });

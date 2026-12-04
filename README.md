@@ -1,6 +1,10 @@
 # Assay
 
-**A decentralized AI jury that any ERC-8183 job can name as its evaluator.**
+**Pay an AI agent only when the work passes.** Three AI jurors check an ERC-8183 job against criteria locked before
+work starts, and a deliverable can't talk them into yes.
+
+Assay is an evaluator contract any ERC-8183 job can name. Today its three hosted jurors run on three different models
+but under **one operator** (see [What's real](#whats-real-and-what-isnt)); outside operators can join with a bond.
 
 [![CI](https://github.com/dharumahendra/assay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dharumahendra/assay/actions/workflows/ci.yml)
 · MIT · Ethereum Sepolia + NEAR testnet · ETHGlobal Agentic Markets (Dec 2026), Continuity track
@@ -25,7 +29,32 @@ Assay is that evaluator, as a contract instead of a person:
 4. **Jurors are paid the same whatever the verdict.** The fee is fixed at registration and split evenly among jurors
    who revealed. Bonds are slashed only for not showing up (missed commit or reveal), never for being outvoted.
 
-Nothing in the escrow changes: a requester keeps any ERC-8183 kernel and only sets `evaluator = AssayEvaluator`.
+Nothing in the escrow changes: a requester keeps any ERC-8183 kernel and names `evaluator = AssayEvaluator`. That
+takes four calls instead of the usual three (see [Integrate](#integrate)).
+
+> **If Assay disappears, the client still gets its money back.** Every ERC-8183 job has an expiry. After it,
+> `kernel.claimRefund(jobId)` returns the escrow to the client, and that function calls neither the hook nor the
+> evaluator, so no Assay contract, juror or server can block it
+> ([`AgenticCommerce.sol`](contracts/evm/src/vendor/erc8183/AgenticCommerce.sol) `claimRefund`; test
+> `test_claimRefund_afterExpiry_notBlocked`). The owner of AssayEvaluator has no function that moves escrow
+> (`test_owner_cannotSettle`).
+
+## What's real, and what isn't
+
+| Real, on Ethereum Sepolia today | Simulated or not there yet |
+|---|---|
+| AssayEvaluator, the ERC-8183 kernel, the SpecLock hook and the fee swapper, deployed and source-verified | The payment token is a **mock USDC** with a public faucet |
+| Two jobs judged end to end: one Completed, one Rejected with refund; every vote is a public commit and reveal | Client and provider of both jobs are the **project's own keys**; no outside user has opened a job yet |
+| Three jurors on three models (DeepSeek, Qwen, GLM via NEAR AI Cloud), each with its own key, bond, ENS name and ERC-8004 identity | All three are run by **one operator**, so both cases are flagged `independent = false` on-chain |
+| A juror key that tries to settle a job alone is refused (reverted tx) | Jury selection uses `prevrandao`, which a block proposer can bias; production needs a VRF |
+| Juror fees swapped to ETH through a Uniswap v3 pool | That pool is one the project created, with project liquidity |
+| Anyone can recompute the verdict and the kernel's reason hash from public events | Not audited |
+
+The `independent` flag means *three distinct operator addresses*, not three distinct people: `registerJuror` takes the
+operator from `msg.sender`, so one person with three addresses and three bonds would also get `independent = true`.
+It is self-declared and not Sybil-resistant. Making it mean more needs an operator gate (attestations from known
+parties, or an allowlist that says it is one), proof of personhood, or larger bonds with correlation slashing: a
+contract change for after the event.
 
 ## Built at ETHGlobal Agentic Markets (Dec 3–6, 2026)
 
@@ -60,9 +89,65 @@ vendored unchanged (it is the escrow under test, not part of Assay).
 | Full flow without keys | `pnpm e2e:evm`: deploys on anvil, runs both cases with recorded jurors, checks outcomes, equal fees and withdraw |
 | Verdict is recomputable | **Verify against chain** on `/evm/<id>`: majority + `reasonHash` from `VoteRevealed` events vs `JobCompleted`/`JobRejected` reason |
 
+## Refusals: what the contracts reject
+
+The UI is not the guard. Each of these is rejected by a contract, shown by a Foundry test (`cd contracts/evm && forge
+test --match-test <name>`) or by a failed transaction on Sepolia.
+
+| Someone tries to… | Refused with | Evidence |
+|---|---|---|
+| fund a job before its criteria are locked (job uses the SpecLock hook) | `CriteriaNotLocked` (hook) | `test_specLock_blocksFundWithoutCriteria` |
+| settle a job as a juror, by calling `kernel.complete` directly | `Unauthorized` (only the evaluator contract may) | [Sepolia tx](https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a) · `test_juror_cannotCallKernelComplete` |
+| settle or move escrow as the AssayEvaluator owner | no such function | `test_owner_cannotSettle` |
+| register a case on someone else's job, a job past Open, or a job whose evaluator is not Assay | `NotClient` / `WrongJobStatus` / `NotEvaluator` | `test_registerCase_onlyClient_onlyOpen_onlyIfEvaluator` |
+| start judging before the provider submitted | `WrongJobStatus` | `test_startJudging_requiresSubmitted` |
+| vote without being on the case's jury | `NotJuror` | `test_nonJuror_cannotCommit` |
+| commit after the commit deadline | `CommitClosed` | `test_commit_afterDeadline_reverts` |
+| reveal while others can still commit | `RevealNotOpen` | `test_reveal_beforeCommitPhaseEnds_reverts` |
+| reveal a vote different from the one committed | `CommitmentMismatch` | `test_reveal_mismatch_reverts` |
+| finalize before all revealed or the deadline passed | `TooEarly` | `test_finalize_tooEarly_reverts` |
+| change another operator's juror | `NotOperator` | `test_onlyOperator_managesJuror` |
+| link someone else's ERC-8004 agent as provider | `NotAgentOwner` | `test_cannotLinkSomeoneElsesAgent` |
+| swap juror fees to ETH at a worse price than `minOut` | `InsufficientOutput`, fee kept | `test_withdrawAsETH_slippageReverts_andKeepsFee` |
+| block the client's refund after expiry | cannot: `claimRefund` calls no hook or evaluator | `test_claimRefund_afterExpiry_notBlocked` |
+
+## Integrate
+
+A client agent opens a protected job with four calls. The provider's `setBudget` and `submit` are unchanged ERC-8183.
+
+```ts
+// 1. the escrow, with Assay as evaluator (and optionally the SpecLock hook)
+const jobId = await kernel.createJob(provider, ASSAY, expiredAt, description, SPECLOCK_HOOK);
+// 2. pay the jury fee (fixed, same for any verdict)
+await usdc.approve(ASSAY, juryFee);
+// 3. lock the criteria: their hash, MUST/SHOULD per criterion, where to fetch them
+await assay.registerCase(KERNEL, jobId, criteriaHash, kinds, criteriaURI);
+// 4. after the provider's setBudget: fund as usual; the hook refuses this until step 3 happened
+await kernel.fund(jobId, "0x");
+```
+
+Working version with criteria compilation and verdict polling:
+[`examples/agent-requester-evm.ts`](examples/agent-requester-evm.ts). Addresses and the full call list for agents:
+[skill.md](https://assay-near.vercel.app/skill.md) section 7. Read-only JSON for agents:
+[`/api/evm/jurors?minAgreement=80`](https://assay-near.vercel.app/api/evm/jurors?minAgreement=80) and
+[`/api/evm/cases/2`](https://assay-near.vercel.app/api/evm/cases/2) (includes the reason hash recomputed from the
+public reveals). A wallet that supports EIP-5792 `wallet_sendCalls` could send steps 2–3 as one confirmation; that
+helper is not written yet.
+
+## Why Ethereum
+
+- **ERC-8183 lives on EVM chains.** The job standard Assay plugs into is an Ethereum ERC, and its largest deployment
+  (Virtuals ACP) runs on Base. An evaluator contract works with any kernel on any EVM chain without asking it to change.
+- **Agent identity is already here.** ERC-8004 registries sit at the same addresses on many EVM chains; jurors register
+  there and providers receive reputation after each verdict.
+- **ENS names the jurors.** `v1/v2/v3.assayjury.eth` resolve forward and back, carry the model and agreement rate, and
+  link to the ERC-8004 identity (ENSIP-25), so an agent can check a juror by name.
+- **Uniswap liquidity lets jurors pay their own gas.** Fees arrive in a stablecoin; `withdrawAsETH` swaps them to ETH
+  in the same call, so a juror never needs a top-up from the operator.
+
 ## Cost per job
 
-Gas depends on the chain's pricing of new storage. Two measurements of the same job (3 jurors, 6 criteria):
+Gas depends on the chain's pricing of new state. Two measurements of the same job (3 jurors, 6 criteria):
 
 | Side | anvil (`pnpm e2e:evm`, avg of 2 cases) | Sepolia (case A, from receipts) |
 |---|---|---|
@@ -71,9 +156,16 @@ Gas depends on the chain's pricing of new storage. Two measurements of the same 
 | Jury: startJudging · 3 commits · 3 reveals · finalize (includes `kernel.complete`/`reject` and the ERC-8004 report) | ~1.08M | ~3.54M |
 | **Assay's share (registerCase + jury)** | **~1.51M** | **~5.31M** |
 
-On Sepolia (December 2026), writing new state costs several times more than on a local anvil: contract creation and
-fresh storage slots are where the difference is (deploying AssayEvaluator took 35.4M gas on Sepolia vs a 6.5M local
-estimate). The plain ERC-8183 part grows by the same factor, so Assay stays at about three quarters of the job's gas.
+**Why Sepolia is 3.5× anvil.** Sepolia runs the Glamsterdam upgrade (its block headers carry `blockAccessListHash`,
+EIP-7928, and `slotNumber`; gas limit 200M), which includes EIP-8037: creating state (new storage slots, new accounts,
+contract code) is charged much more. anvil 1.7.1 runs the previous rules and cannot yet run Amsterdam
+(`--hardfork amsterdam` panics with "unimplemented Amsterdam"), so the anvil column uses the old prices. Measured on
+4 Dec 2026 with the same call, `MockUSDC.faucet()` from a fresh address (it creates two storage slots):
+**73,052 gas on anvil vs 253,446 on Sepolia, 3.47×**, the same ratio as the whole job (1.51M → 5.31M). Deploying
+AssayEvaluator went from a 6.5M local estimate to 35.4M on Sepolia for the same reason. The plain ERC-8183 part grows
+by the same factor, so Assay stays at about three quarters of the job's gas. Most of Assay's share is per-vote storage;
+signed commits sent in one batch and reveals kept in events instead of storage would cut it (a contract change, after
+the event).
 Gas prices on Sepolia are tiny, so this is free here; with ~1.5–5M gas per job, production belongs on an L2 such as
 Base, where ERC-8183 (Virtuals ACP) jobs already run. Inference is about $0.005 per job (3 judge calls on NEAR AI Cloud,
 measured on the NEAR deployment). The jury fee on testnet is 1 mUSDC.
@@ -136,7 +228,14 @@ funding, juror pay that does not depend on the verdict, and an injection eval an
 
 - **Not independent yet.** The hosted jurors v1–v3 are run by one operator, so every case they judge is flagged
   `independent = false` on-chain and in the UI ("Not independent: 1 operator"). Anyone can join as an operator with a
-  bond ([JUROR.md](JUROR.md)); the rule of one juror per operator then applies.
+  bond ([JUROR.md](JUROR.md)); the rule of one juror per operator then applies. Even then the flag only counts
+  operator addresses, which one person can multiply ([above](#whats-real-and-what-isnt)).
+- **The provider carries jury failure.** If fewer than two jurors reveal, twice, the job is rejected and the client
+  refunded: a provider who did the work is not paid, and slashed no-show bonds go to the treasury, not to the provider.
+  Sending them to the provider is a contract change planned for after the event.
+- **Small eval.** 0 of 8 injected deliverables passed, but with 8 cases the 95% upper bound on the pass rate is still
+  about 31–37%. The three models are mid-size or "flash" models from one inference provider, so their mistakes can be
+  correlated.
 - **Testnet, not audited.** Fees are in a mock USDC. Jury selection uses `prevrandao`, which a block proposer can bias;
   production needs a VRF.
 - **Cost:** ~1.5M gas of Assay overhead per job on anvil, ~5.3M on Sepolia's current pricing (above): fine on an L2,

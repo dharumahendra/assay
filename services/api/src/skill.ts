@@ -120,6 +120,8 @@ export interface SkillEvm {
   feeToken: string;
   hook?: string;
   explorer: string;
+  /** web app origin serving /evm and /api/evm/* */
+  web?: string;
 }
 
 /** Ethereum: Assay as the `evaluator` of any ERC-8183 job (contracts/evm). */
@@ -152,5 +154,17 @@ Then anyone calls \`startJudging(caseId)\`; three jurors commit and reveal; anyo
 every MUST passed by 2 of 3 → \`kernel.complete\`, otherwise \`kernel.reject\` (refund). \`claimRefund\` after expiry is
 never blocked. Read \`getCase(caseId)\` (\`independent\` is false while fewer than 3 operators run jurors) and
 \`caseOf(kernel, jobId)\`. A full example: examples/agent-requester-evm.ts. Run your own juror: JUROR.md.
+${e.web ? evmJson(e.web.replace(/\/$/, "")) : ""}`;
+}
+
+function evmJson(web: string): string {
+  return `
+Read-only JSON (no key; same data as ${web}/evm, with a committed snapshot as fallback, marked \`source.kind\`):
+
+- \`GET ${web}/api/evm/jurors?minAgreement=80&activeOnly=1\`: jurors, operator, model, ENS name and whether it
+  verifies, votes and agreement %. \`activeOperators\` counts distinct operator addresses (self-declared, not
+  Sybil-resistant).
+- \`GET ${web}/api/evm/cases/<caseId>\`: status, per-juror reveals, the majority, and \`check.matches\`: whether the
+  reason hash recomputed from the public reveals equals the one on the kernel. Recompute it yourself for certainty.
 `;
 }

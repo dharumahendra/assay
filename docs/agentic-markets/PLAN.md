@@ -607,3 +607,23 @@ dengan kondisi repo dan demo `/evm` per 4 Des.
 
 Mengubah kontrak sekarang berarti deploy ulang dan mengulang ENS juri serta kedua case showcase. Itu tidak sebanding dengan
 sisa waktu, jadi untuk hackathon perubahan kontrak cukup dicatat di Limits.
+
+### 10.5 Status (4 Des 2026, sore)
+
+| # | Status | Di mana |
+|---|---|---|
+| K1 dok + UI | Selesai. Pill `true` jadi "3 distinct operator addresses"; catatan "not Sybil-resistant" di `/evm`, README, skill.md dan `/api/evm/jurors`. NatSpec kontrak **tidak** diubah: mengubah source membuat verifikasi Sourcify kontrak live tidak cocok lagi. | `components/evm.tsx`, README "What's real" |
+| K2 | Selesai. Headline README, `/evm` dan SUBMISSION tidak lagi "decentralized"; kalimat kedua menyebut 1 operator. | README, `app/evm/page.tsx` |
+| K6 dok | Selesai, dengan pengukuran. Sepolia menjalankan Glamsterdam (header blok punya `blockAccessListHash`, `slotNumber`; gas limit 200M), termasuk EIP-8037. Panggilan yang sama (`faucet()` dari alamat baru): anvil 73.052 vs Sepolia 253.446 = 3,47×, sama dengan rasio job. anvil 1.7.1 belum bisa `--hardfork amsterdam` (panic), jadi kolom anvil memakai harga lama. | README "Cost per job" |
+| K8 | Selesai. Halaman membaca live (timeout 20 s), lalu jatuh ke `lib/evm-snapshot.json` dengan label "snapshot @ block N". Diuji dengan RPC mati. Meta description `/evm` diperbaiki. | `lib/evm-data.ts`, `scripts/evm-snapshot.ts` |
+| K9 | Selesai (dok). Bagian "Integrate" dengan 4 panggilan yang benar. Helper EIP-5792 belum ditulis; disebut terus terang. | README |
+| K10 | Selesai. "Why Ethereum" di README dan SUBMISSION. | |
+| K4, K5 | Dicatat di Limits (eval kecil + interval; provider tidak dibayar saat no-quorum). Perbaikannya P1/P2. | README "Limits" |
+| A1 | Selesai: README, `/evm`, SUBMISSION (short description ≤100 karakter). | |
+| A2 | Selesai: tabel "What's real, and what isn't". | README |
+| A3 | Selesai: jaminan `claimRefund` di bagian atas README (dicek: `claimRefund` tidak memanggil hook atau evaluator). | README |
+| A4 | Selesai: tabel "Refusals", 14 baris, tiap baris tes Foundry (14 tes dijalankan, lulus) atau tx Sepolia. "Double commit" tidak dimasukkan karena belum ada tes khususnya. | README |
+| A5 | Selesai: legenda 4 hasil di `/evm`, dan baris "apa yang terjadi pada uang" di panel case. | `OutcomeLegend` |
+| A7 | Selesai: `/api/evm/jurors?minAgreement=&minVotes=&activeOnly=` dan `/api/evm/cases/:id` (dengan `check.matches`), dirujuk dari skill.md. Rewrite `/api/*` ke Railway mengecualikan `/api/evm/`. | `app/api/evm/*`, `next.config.mjs` |
+| K7 | **Penulis.** | `AI_USAGE.md` |
+| P1 (A9, K4, A10, K3, 2 operator luar) | Belum. | |
