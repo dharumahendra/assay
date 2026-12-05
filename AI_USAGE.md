@@ -13,7 +13,7 @@ pushed without the author's go-ahead, and `.env` / keys never leave the machine.
 
 Everything in the compare view
 [`pre-agenticmarkets...agenticmarkets-submission`](https://github.com/dharumahendra/assay/compare/pre-agenticmarkets...agenticmarkets-submission)
-was drafted by Claude Code from the author's plan ([docs/agentic-markets/PLAN.md](docs/agentic-markets/PLAN.md)), then
+was drafted by Claude Code from the plan ([docs/agentic-markets/PLAN.md](docs/agentic-markets/PLAN.md), proposed by the AI and approved by the author), then
 run and tested locally in the same session:
 
 | Area | Files |
@@ -26,7 +26,7 @@ run and tested locally in the same session:
 | API and examples | `services/api/src/skill.ts` (Ethereum section) and test, `examples/agent-requester-evm.ts` |
 | Web | `apps/web/app/evm/*`, `app/api/evm/*`, `components/evm.tsx`, `components/evm-verify.tsx`, `lib/evm.ts`, `lib/evm-data.ts`, `scripts/evm-snapshot.ts` (and the `lib/evm-snapshot.json` it writes) |
 | v2 (day 3): appeal, MCP, ledger, status | `AssayEvaluator.sol` appeal/settle, `AssayErc8004.sol`, `test/Appeal.t.sol`, the appeal actions in `test/Invariant.t.sol`; `apps/web/lib/{mcp,ledger,status}.ts` with tests, `app/api/mcp`, `app/evm/{ledger,status}`, `app/api/evm/status`, the appeal parts of the case page; `docs/HARD-QUESTIONS.md`; `docs/agentic-markets/{PRD-v2,PLAN-v2}.md` drafted from the author's request to adopt the ideas of emer-eth/assay without its code |
-| CI and docs | `.github/workflows/ci.yml` (evm job), README (Ethereum part, including "What's real", "Refusals", "Integrate", "Why Ethereum" and the gas measurement), `docs/agentic-markets/{RUNBOOK,SUBMISSION,VIDEO}.md`, `FEEDBACK.md` (draft for the author to confirm), this file's structure |
+| CI and docs | `.github/workflows/ci.yml` (evm job), README (Ethereum part, including "What's real", "Refusals", "Integrate", "Why Ethereum" and the gas measurement), `docs/agentic-markets/{RUNBOOK,SUBMISSION,VIDEO,VIDEO-SCRIPT}.md`, `FEEDBACK.md` (draft for the author to confirm), this file's structure |
 
 Reused from the NEAR version (built Nov 2026, before the event, also with AI assistance as its README says): the judge
 prompt, injection pre-scan, deterministic rules, Spec Compiler, recorded eval cases and the idempotent jury runner.
@@ -38,24 +38,38 @@ flows on a Sepolia fork. Commits were kept small (one per step) so each can be r
 
 ## What the author did
 
-> **To be written by the author, in their own words.** The plan asks for these to be done personally and recorded here.
-> Fill in or delete each line; do not leave claims that are not true.
+> Written down by Claude Code at the author's request, from the working sessions, and checked by the author. It
+> separates what the author decided and did from what the AI proposed and built. Where the author did not do something
+> themselves, it says so.
 
-- Design decisions (evaluator plug-in instead of a new escrow, verdict-neutral fees, one juror per operator, chain and
-  partner choices): _…_
-- Contract review, line by line (what was checked, what was changed after review): _…_
-- Sepolia deployment, ENS name and juror setup, the two showcase cases: **run by Claude Code on the author's
-  instruction** (4 Dec 2026), from the author's machine and keys. The author funded the deployer (0.345 Sepolia ETH) and
-  chose to have the AI run it. The AI found and worked around the Sepolia gas-estimation problem
-  (RUNBOOK §1). Author's own notes: _…_
-- v2 redeploy on Sepolia (5 Dec 2026): **run by Claude Code on the author's instruction** ("redeploy if needed"), from
-  the author's machine and keys: the library and AssayEvaluator v2, the hook, six jurors (three new keys generated
-  into `.env`), ENS names v4–v6 and the parent's `assay.evaluator` / `agent-endpoint[mcp]` records, the two showcase
-  cases, and the provider's appeal in case B. Author's own notes: _…_
-- The idea of adding appeal, MCP, ledger, status and hard questions came from the author pointing at emer-eth/assay;
-  the AI analysed it and the author decided to adopt the ideas only: _…_
-- Choice of test cases (honest vs injected deliverable): _…_
-- Video narration and submission text: _…_
-
+- **Entering and scope.** The author decided to enter Agentic Markets with the existing Assay project, chose the
+  Continuity track and the partner prizes (ENS, Uniswap). The direction was the author's: Assay as an ERC-8183
+  evaluator on Ethereum.
+- **Design decisions.** The AI proposed the design in [PLAN.md](docs/agentic-markets/PLAN.md): an evaluator plug-in
+  instead of a new escrow, verdict-neutral fees, at most one juror per operator, Sepolia. The author approved it and
+  asked for it to be built. These are not decisions the author made independently.
+- **Contract review.** The author did **not** review the contracts line by line. Trust comes from the checks in the
+  section above (63 Foundry tests including invariants, the keyless e2e run, Sourcify-verified source) and from the
+  live Sepolia cases. Before recording, the author asked for a full end-to-end check of every feature against the
+  ETHGlobal requirements.
+- **Sepolia deployment, ENS names, jurors and the two showcase cases (4 Dec 2026).** Run by Claude Code on the author's
+  instruction, from the author's machine and keys. The author funded the deployer (0.345 Sepolia ETH) and chose to have
+  the AI run it. The AI found and worked around the Sepolia gas-estimation problem (RUNBOOK §1).
+- **Testing the web app.** The author tried the pages and reported a UI bug, which the AI then fixed.
+- **v2 redeploy on Sepolia (5 Dec 2026).** Run by Claude Code on the author's instruction ("redeploy if needed, go
+  ahead"), from the author's machine and keys. It covered the library and AssayEvaluator v2, the hook, and six jurors
+  (three new keys generated into `.env`). It also set ENS names v4–v6 and the parent's `assay.evaluator` /
+  `agent-endpoint[mcp]` records, ran the two showcase cases, and made the provider's appeal in case B.
+- **emer-eth/assay.** The author found emer-eth/assay and asked the AI to study it and judge what could be adapted to
+  this project. The AI proposed taking the ideas only, with credit and none of the code, because it is a different
+  chain and a different product: an appeal, MCP, a ledger, a status page and hard questions. The author agreed and
+  asked for all of it to be built, with a PRD and a plan.
+- **Test cases.** The honest and injected deliverables (`eval/cases/j1-economics-V1` and `V5`) come from the eval set
+  of the NEAR version. The AI picked the pair for the showcase, and the author kept it.
+- **Submission text and video.** The AI drafted the submission text ([SUBMISSION.md](docs/agentic-markets/SUBMISSION.md))
+  and, at the author's request, an English narration script
+  ([VIDEO-SCRIPT.md](docs/agentic-markets/VIDEO-SCRIPT.md)). The author records the video and narrates it in their own
+  voice (no TTS or AI voice), and fills in and submits the forms.
+- **Pushes.** Each push and the `agenticmarkets-submission` tag happened after the author's explicit go-ahead.
 Planning artefacts: [docs/agentic-markets/PLAN.md](docs/agentic-markets/PLAN.md), [PLAN-v2.md](docs/agentic-markets/PLAN-v2.md), [PRD-v2.md](docs/agentic-markets/PRD-v2.md), the specs in `docs/0*.md`, and the
 daily log in [docs/devlog.md](docs/devlog.md).

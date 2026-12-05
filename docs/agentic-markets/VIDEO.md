@@ -1,7 +1,7 @@
 # Demo video: shot list (2–4 min)
 
-What to show in each scene and where to find it. There is no narration script on purpose: ETHGlobal rejects TTS/AI
-voiceover, and the narration is the author's own. Rules from the event page: 2–4 minutes, at least 720p, screen-recorded
+What to show in each scene and where to find it. ETHGlobal rejects TTS/AI voiceover, so the author narrates in their own
+voice. A draft script the author reads from is in [VIDEO-SCRIPT.md](VIDEO-SCRIPT.md). Rules from the event page: 2–4 minutes, at least 720p, screen-recorded
 on a computer (not a phone), not sped up. Waiting may be cut out. Slides: at most 4 bullets each. Backstory: about 20 s.
 
 Everything below already happened on Sepolia, so the video can show it from Etherscan and the web app. A live rerun is
