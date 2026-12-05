@@ -57,6 +57,7 @@ railway volume -s <evm-jury service id> -e <environment id> add --mount-path /da
     `provider nearai`, and `keeper: yes`.
   - `/evm/status` stays green, including "nothing waiting to be finalized or settled" and juror gas.
   - When it warns about juror gas, send Sepolia ETH to the juror addresses on `/evm/jurors`.
+
 `MODE`: `snapshot` serves the committed snapshot only (no market token needed). `live` also needs `MARKET_API_KEY` and a
 scheduler for `pnpm sync` (not part of this container; run it from your laptop or a Railway cron service if wanted).
 The jury runner works in either mode: it only needs the contract, the keys and an LLM key.
