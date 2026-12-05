@@ -27,27 +27,36 @@ CI job `docker` builds this image from a clean checkout and smoke-tests it in SN
 
 ## 1b. Sepolia jury on Railway (second service, no laptop needed)
 
-The six hosted jurors and the keeper for AssayEvaluator run as their own Railway service, from the same image. The API
-service above is not changed.
+The six hosted jurors and the keeper for AssayEvaluator run as their own service, `evm-jury`, from the same image and
+the default command (an internal API with no public domain, plus the jury runner). The juror keys and the model key
+stay out of the public API service. Railway no longer reads `railway.json` (config-as-code ended on 2026-12-01), so
+everything is set with the CLI:
 
-1. In the same Railway project: **+ New → GitHub Repo** → this repo, branch `main`. Rename the service, e.g. `evm-jury`.
-2. Service → **Settings → Config-as-code → Railway Config File**: `railway.evm-jury.json`. It sets the start command
-   `pnpm --filter @juri/workers jury`, one replica, restart always, and no healthcheck (the runner serves no HTTP).
-3. Service → **Volumes** → add a volume mounted at **`/data`**. The runner stores each juror's commit salt in
-   `/data/juri.db` before it commits; without a volume a restart between commit and reveal loses the salt, the juror
-   cannot reveal, and its bond is slashed.
-4. Variables: on your laptop run `node scripts/export-runner-env.mjs --evm`. It writes the gitignored `.env.railway-evm`
-   (`JURY_CHAIN=sepolia`, RPC, the six juror keys, `NEARAI_API_KEY`) without printing secrets. Paste it into
-   **Variables → Raw Editor**, deploy, then delete the file. The deployer (owner) key is never included: with no
-   `EVM_KEEPER_KEY` the first juror key pays gas for `startJudging` / `finalize` / `settle`, which anyone may call.
-5. No public domain is needed.
-6. **Run one jury runner only.** Stop any local `pnpm jury` with `JURY_CHAIN=sepolia` before this service starts. Two
-   runners with the same keys commit with different salts, and the one that did not commit cannot reveal.
-7. Check:
-   - **Deploy Logs** show `jury runner · sepolia (chain 11155111)`, six jurors with their models, and `keeper: yes`.
-   - `/evm/status` stays green, including "nothing waiting to be finalized or settled" and juror gas.
-   - When the status page warns about juror gas, send Sepolia ETH to the juror addresses on `/evm/jurors`.
+```
+railway link --project assay-project
+railway add --service evm-jury --repo dharumahendra/assay --branch main \
+  --variables "JURY_CHAIN=sepolia" --variables "EVM_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com" \
+  --variables "EVM_FROM_CASE=1" --variables "AUTO_START=true" --variables "LOG_FORMAT=json" \
+  --variables "JURY_INTERVAL_MS=15000" --variables "NEARAI_BASE_URL=https://cloud-api.near.ai/v1" \
+  --variables "DELIVERABLE_URI_ALLOWLIST=gist.githubusercontent.com,raw.githubusercontent.com" --variables "MODE=snapshot"
+railway volume -s <evm-jury service id> -e <environment id> add --mount-path /data
+```
 
+- **Volume `/data` is required.** The runner stores each juror's commit salt in `/data/juri.db` before it commits.
+  Without a volume, a restart between commit and reveal loses the salt, the juror cannot reveal, and its bond is
+  slashed.
+- **Secrets.** The owner sets them; they are never typed on a command line. `node scripts/export-runner-env.mjs --evm`
+  writes the gitignored `.env.railway-evm`. Then pipe each value through
+  `railway variable set <KEY> --stdin --service evm-jury` for `EVM_VERIFIER_KEYS_JSON` and `NEARAI_API_KEY`, and
+  delete the file. The deployer (owner) key is never included: with no `EVM_KEEPER_KEY`, the first juror key pays gas
+  for `startJudging` / `finalize` / `settle`, which anyone may call.
+- **Run one jury runner only.** Stop any local `pnpm jury` with `JURY_CHAIN=sepolia`. Two runners with the same keys
+  commit with different salts, and the one that did not commit cannot reveal.
+- **Check:**
+  - `railway logs --service evm-jury` shows `jury runner · sepolia (chain 11155111)`, six jurors with their models,
+    `provider nearai`, and `keeper: yes`.
+  - `/evm/status` stays green, including "nothing waiting to be finalized or settled" and juror gas.
+  - When it warns about juror gas, send Sepolia ETH to the juror addresses on `/evm/jurors`.
 `MODE`: `snapshot` serves the committed snapshot only (no market token needed). `live` also needs `MARKET_API_KEY` and a
 scheduler for `pnpm sync` (not part of this container; run it from your laptop or a Railway cron service if wanted).
 The jury runner works in either mode: it only needs the contract, the keys and an LLM key.
