@@ -19,5 +19,6 @@ optional (RUNBOOK §3).
 | 2:55–3:10 | Refused action + juror pays its own gas | [juror calls kernel.complete → Unauthorized](https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a) · [withdrawAsETH via Uniswap](https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457) | only the contract can settle; fees → ETH through the mUSDC/WETH pool |
 | 3:10–3:25 | Status and ENS | https://assay-near.vercel.app/evm/status | all checks green, including `assayjury.eth` → `assay.evaluator` and `agent-endpoint[mcp]` |
 | 3:25–3:45 | Limits and next step | README "What's real, and what isn't" and "Limits", or docs/HARD-QUESTIONS.md | one operator today (anyone can join: JUROR.md), mock USDC and own keys, appeal ≠ independent errors, small eval, gas → L2 (Base) |
+
 Before recording: open each page once so it is loaded (public RPCs are sometimes slow), and set the browser zoom so
 tables are readable at 720p.
