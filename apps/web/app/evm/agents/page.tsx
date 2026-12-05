@@ -26,8 +26,8 @@ async function ensRecords(): Promise<Record<string, string | null> | null> {
 
 function Code({ children }: { children: string }) {
   return (
-    <div className="flex items-start gap-2 overflow-x-auto rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
-      <pre className="whitespace-pre">{children}</pre>
+    <div className="flex items-start gap-2 rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
+      <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre">{children}</pre>
       <CopyButton text={children} className="ml-auto shrink-0 rounded-md border border-white/25 px-2 py-0.5 text-xs text-white/80 hover:border-white" />
     </div>
   );
@@ -160,8 +160,8 @@ export default async function AgentsPage() {
             </li>
           </ol>
           <p className="mt-4 text-sm text-muted">
-            The <span className="font-mono">prepare_protected_job</span> MCP tool returns steps 1–3 as unsigned transactions. A complete client agent, from
-            compiling the criteria to following the jury:
+            The <span className="font-mono">prepare_protected_job</span> MCP tool returns steps 1–2 as unsigned transactions and step 3 as a template: fill
+            in the jobId from the JobCreated event of the createJob receipt. A complete client agent, from compiling the criteria to following the jury:
           </p>
           <div className="mt-3">
             <Code>{`pnpm --filter @juri/examples agent-requester-evm -- --provider <address> --text "<what you need>" --wait`}</Code>

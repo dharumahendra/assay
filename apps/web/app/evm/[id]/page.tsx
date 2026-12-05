@@ -217,7 +217,7 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
             {t.registeredTx && <KV k="Registered" v={<a className="underline" href={txUrl(t.registeredTx)} target="_blank" rel="noreferrer">tx</a>} />}
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            {ec.criteriaURI.startsWith("http") && <GhostLink href={ec.criteriaURI} external>Criteria blob</GhostLink>}
+            {doc && <GhostLink href={doc.url} external>Criteria document</GhostLink>}
             <GhostLink href={`/evm/ledger?case=${ec.id}`}>Money for this case</GhostLink>
             <GhostLink href="/evm/cases">All cases</GhostLink>
           </div>

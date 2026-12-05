@@ -18,9 +18,12 @@ export interface CriteriaDocView {
   criteria: CriterionText[];
   /** where the bytes came from, shown on the page */
   from: string;
+  /** a page a person can open to read the same document */
+  url: string;
 }
 
 const RAW = "https://raw.githubusercontent.com/dharumahendra/assay/main";
+const BLOB = "https://github.com/dharumahendra/assay/blob/main";
 /** sha256 (no 0x) → repo path, for criteria documents of on-chain cases that are committed here */
 const KNOWN: Record<string, string> = {
   "1079b902440685f4f42d08a053b2591f7803c09660bd79bb497c9cf949d47308": "eval/cases/j1-economics-V1/criteria.json",
@@ -43,14 +46,17 @@ async function fetchVerified(url: string, sha: string): Promise<CriterionText[] 
 
 export async function loadCriteriaDoc(uri: string, criteriaHash: string): Promise<CriteriaDocView | null> {
   const sha = criteriaHash.replace(/^0x/, "").toLowerCase();
-  const tries: [string, string][] = [];
-  if (uri.startsWith("https://")) tries.push([uri, "the case's criteria URI"]);
+  const tries: [string, string, string][] = [];
+  if (uri.startsWith("https://")) tries.push([uri, "the case's criteria URI", uri]);
   const api = process.env.API_URL;
-  if (api?.startsWith("https://")) tries.push([`${api.replace(/\/$/, "")}/api/blobs/${sha}`, "the Assay API blob store"]);
-  if (KNOWN[sha]) tries.push([`${RAW}/${KNOWN[sha]}`, KNOWN[sha]]);
-  for (const [url, from] of tries) {
-    const criteria = await fetchVerified(url, sha);
-    if (criteria) return { criteria, from };
+  if (api?.startsWith("https://")) {
+    const u = `${api.replace(/\/$/, "")}/api/blobs/${sha}`;
+    tries.push([u, "the Assay API blob store", u]);
+  }
+  if (KNOWN[sha]) tries.push([`${RAW}/${KNOWN[sha]}`, KNOWN[sha], `${BLOB}/${KNOWN[sha]}`]);
+  for (const [fetchUrl, from, url] of tries) {
+    const criteria = await fetchVerified(fetchUrl, sha);
+    if (criteria) return { criteria, from, url };
   }
   return null;
 }

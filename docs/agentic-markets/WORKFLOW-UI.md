@@ -210,3 +210,34 @@ dikerjakan AI setelah UI di-deploy.
   - tidak ada overflow horizontal di 390 px untuk route ETH, `/near`, `/protected`, dan `/insights`.
 - **Catatan:** `/evm/abc` dan `/evm/999999` menampilkan halaman "not found" dengan status HTTP 200. Penyebabnya streaming
   dari `app/loading.tsx`. Ini sudah begitu di production sebelum perubahan ini.
+
+**Uji end-to-end sebagai pengguna (5 Des 2026), dan perbaikan yang menyusul:**
+- **Yang dijalani:**
+  - Pengunjung: landing → "How it works" (`#how`) → "See a case judged" → `/evm/2`, dengan "Cases" aktif di navbar.
+  - Halaman case: Verify against chain hasilnya "The settlement matches the public votes". "Money for this case" →
+    ledger case #2 (10 movement, semuanya #2) → kembali ke case → "All cases" → setiap filter (`?status=bogus` jatuh
+    ke All).
+  - Halaman lain: jurors → For agents (5 anchor, 6 baris tool, tombol Copy berubah menjadi "Copied") → NEAR version
+    (navigasi NEAR, Connect Wallet, "← Ethereum (current)") → `/protected/8`.
+  - Agen: keenam tool MCP dipanggil di live. `verify_case` 1 dan 2 cocok. Input salah ditolak dengan pesan. Endpoint
+    JSON: id `abc` → 400, `0` dan `999` → 404.
+  - Crawler: 33/33 link internal menjawab 200. Etherscan dan NearBlocks menjawab 403 untuk bot, tetapi terbuka di
+    browser.
+  - Console: tidak ada error atau peringatan dari aplikasi (yang muncul hanya dari ekstensi MetaMask).
+  - Lebar 390 dan 768 px: tidak ada overflow setelah animasi reveal selesai. Body memakai `overflow-x-clip`.
+- **Diperbaiki:**
+  - Link "Criteria blob" ke `http://localhost:8787` diganti dengan "Criteria document" ke file kriteria di GitHub yang
+    hash-nya terverifikasi.
+  - Hasil per kriteria sekarang memakai mayoritas PASS, FAIL, UNSURE, atau "no majority" (U4c).
+  - Kartu juror ditambah payout dan label "reverse + forward" (U6).
+  - Link Ledger dan Status ditambahkan di header `/evm` (U7). SourcePill ditambahkan di landing (U10).
+  - Teks `prepare_protected_job` di `/evm/agents` dibetulkan: langkah 1–2 berupa transaksi, langkah 3 berupa template
+    yang diisi jobId.
+  - Banner NEAR di `/near` sebelumnya tertutup latar hero, sekarang terlihat.
+  - Di mobile, tombol Copy perintah MCP sebelumnya berada di luar layar. Sekarang hanya teks perintahnya yang bisa
+    digeser.
+- **Belum diubah (butuh keputusan pemilik):** record ENS `assay.agreement` setiap juror masih "n/a" sejak setup, karena
+  tidak pernah di-refresh setelah vote. Halaman menandainya "not refreshed since its votes". Memperbaruinya butuh satu
+  transaksi Sepolia per juror (`jury:ens agreement`).
+- **P1 belum dikerjakan:** U12 (chip status Sepolia live) dan U13 (tanda `needs a keeper`). Saat ini tidak ada case
+  yang overdue.

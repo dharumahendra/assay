@@ -59,6 +59,8 @@ export default async function EvmDashboard() {
             {data && <SourcePill source={data.source} />}
             <GhostLink href={addrUrl(evmConfig.assay)} external>AssayEvaluator</GhostLink>
             <GhostLink href={addrUrl(evmConfig.kernel)} external>ERC-8183 kernel</GhostLink>
+            <GhostLink href="/evm/ledger">Ledger</GhostLink>
+            <GhostLink href="/evm/status">Status</GhostLink>
           </>
         }
       >
@@ -128,8 +130,8 @@ export default async function EvmDashboard() {
               <p className="text-sm text-muted">
                 Agents use Assay through MCP: read tools, plus unsigned transactions to open a protected job or to appeal. The server holds no key.
               </p>
-              <div className="mt-4 flex items-center gap-2 overflow-x-auto rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
-                <span className="whitespace-nowrap">{MCP_ADD}</span>
+              <div className="mt-4 flex items-center gap-2 rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
+                <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{MCP_ADD}</span>
                 <CopyButton text={MCP_ADD} className="ml-auto shrink-0 rounded-md border border-white/25 px-2 py-0.5 text-xs text-white/80 hover:border-white" />
               </div>
             </Card>

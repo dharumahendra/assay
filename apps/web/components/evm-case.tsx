@@ -41,18 +41,21 @@ export function NextBox({ stage }: { stage: Stage }) {
 }
 
 const V = ["FAIL", "PASS", "UNSURE"] as const;
+const MAJORITY_TONE = { PASS: "lime", FAIL: "salmon", UNSURE: "sky", "no majority": "neutral" } as const;
 
 /** Per criterion: the votes of the round that decides the case, and whether it passed (2 of 3 PASS; UNSURE does not pass). */
 export function CriteriaResults({ ec, t, round, doc }: { ec: EvmCase; t: CaseTimeline; round: number; doc: CriteriaDocView | null }) {
   const reveals = t.reveals.filter((r) => r.round === round);
-  const result = t.settled?.result.length ? t.settled.result : t.decided && t.decided.round === round ? t.decided.result : null;
   const flagged = reveals.filter((r) => r.injectionFlag).length;
   return (
     <div>
       <ul className="grid gap-2">
         {ec.kinds.map((k, i) => {
           const counts = [0, 1, 2].map((v) => reveals.filter((r) => r.verdicts[i] === v).length);
-          const passed = result ? result[i] === 1 : null;
+          // majority verdict of this round: a verdict with at least 2 of the votes; agrees with the contract's result
+          // (a criterion passes on-chain exactly when PASS has 2 or more)
+          const top = counts.findIndex((n) => n >= 2);
+          const majority = top >= 0 ? V[top]! : reveals.length >= 2 ? "no majority" : null;
           const text = doc?.criteria[i]?.text;
           return (
             <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 rounded-2xl border border-rule p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
@@ -69,12 +72,10 @@ export function CriteriaResults({ ec, t, round, doc }: { ec: EvmCase; t: CaseTim
                 )}
               </span>
               <span className="col-span-2 sm:col-span-1">
-                {passed === null ? (
-                  <Pill tone="neutral">{reveals.length ? "not tallied yet" : "no votes yet"}</Pill>
-                ) : passed ? (
-                  <Pill tone="lime">passed</Pill>
+                {majority === null ? (
+                  <Pill tone="neutral">{reveals.length ? "waiting for reveals" : "no votes yet"}</Pill>
                 ) : (
-                  <Pill tone="salmon">not passed</Pill>
+                  <Pill tone={MAJORITY_TONE[majority]}>{majority}</Pill>
                 )}
               </span>
             </li>

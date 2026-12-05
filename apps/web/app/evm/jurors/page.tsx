@@ -98,16 +98,23 @@ export default async function JurorsPage() {
                     <JurorStatePill j={j} />
                   </div>
                   <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
-                    <Check ok={j.ensVerified}>name verified</Check>
+                    <Check ok={j.ensVerified}>name verified (reverse + forward)</Check>
                     <Check ok={j.ensip25}>ENSIP-25</Check>
                   </p>
                   <dl className="mt-2 text-sm">
                     <KV k="Address" v={<a className="underline" href={addrUrl(j.address)} target="_blank" rel="noreferrer">{short(j.address)}</a>} mono />
                     <KV k="ERC-8004 id" v={j.erc8004Id !== "0" ? `#${j.erc8004Id}` : "–"} mono />
                     <KV k="Operator" v={short(j.operator)} mono />
+                    <KV k="Payout" v={<a className="underline" href={addrUrl(j.payout)} target="_blank" rel="noreferrer">{short(j.payout)}</a>} mono />
                     <KV k="Bond" v={`${usdc(j.bond)} mUSDC`} />
                     <KV k="Votes · missed" v={`${j.votes} · ${j.missed}`} />
-                    {j.ensAgreement && <KV k="assay.agreement" v={j.ensAgreement} mono />}
+                    {j.ensAgreement && (
+                      <KV
+                        k="assay.agreement (ENS)"
+                        v={j.ensAgreement === "n/a" && j.votes > 0 ? <span className="text-muted">n/a · not refreshed since its votes</span> : j.ensAgreement}
+                        mono
+                      />
+                    )}
                   </dl>
                 </Card>
               ))}

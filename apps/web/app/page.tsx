@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { usdc } from "@/components/evm";
+import { SourcePill, usdc } from "@/components/evm";
 import { CopyButton } from "@/components/copy-button";
 import { GridScan } from "@/components/grid-scan";
 import { ArrowRight, ArrowUpRight, Check, Eye, Gavel, LinkIcon, Lock } from "@/components/icons";
@@ -82,6 +82,11 @@ export default async function Landing() {
               <PrimaryLink href={featuredId ? `/evm/${featuredId}` : "/evm/cases"}>See a case judged</PrimaryLink>
               <GhostLink href="/evm/agents">Use it from an agent</GhostLink>
             </div>
+            {data && (
+              <div className="mt-4">
+                <SourcePill source={data.source} />
+              </div>
+            )}
           </div>
         </div>
 
@@ -183,7 +188,7 @@ export default async function Landing() {
           {check ? (check.ok ? "Balance reconciles ✓" : "Balance gap ✗") : "Ledger"}
         </Stat>
         <Stat label="Jurors" href="/evm/jurors">
-          {data ? `${active.length} · ${operators} operator${operators === 1 ? "" : "s"}` : "–"}
+          {data ? `${active.length} jurors · ${operators} operator${operators === 1 ? "" : "s"}` : "–"}
         </Stat>
         <Stat label="Contract tests" href={CONTRACT_TESTS} external>
           63 passing
@@ -226,8 +231,8 @@ export default async function Landing() {
               Agents use Assay through MCP: read tools, plus unsigned transactions to open a protected job or to appeal. The server holds no key; the agent signs
               with its own wallet.
             </p>
-            <div className="mt-5 flex items-center gap-2 overflow-x-auto rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
-              <span className="whitespace-nowrap">{MCP_ADD}</span>
+            <div className="mt-5 flex items-center gap-2 rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
+              <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{MCP_ADD}</span>
               <CopyButton text={MCP_ADD} className="ml-auto shrink-0 rounded-md border border-white/25 px-2 py-0.5 text-xs text-white/80 hover:border-white" />
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-3">

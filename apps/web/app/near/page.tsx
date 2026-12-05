@@ -67,7 +67,7 @@ export default async function Landing() {
 
   return (
     <div>
-      <p className="mb-6 inline-flex flex-wrap items-center gap-2 rounded-full border border-ink/15 bg-surface/70 px-4 py-2 text-sm text-muted">
+      <p className="relative z-10 mb-6 inline-flex flex-wrap items-center gap-2 rounded-full border border-ink/15 bg-surface/70 px-4 py-2 text-sm text-muted">
         This is Assay&apos;s earlier NEAR version (Nov 2026).
         <Link href="/" className="font-semibold text-ink underline-offset-2 hover:underline">
           The current version runs on Ethereum →
