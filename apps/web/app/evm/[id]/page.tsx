@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { IndependencePill, JurorName, OUTCOMES, SourcePill, StatusPill, usdc } from "@/components/evm";
+import { CaseStepper, CriteriaResults, NextBox } from "@/components/evm-case";
 import { VerifyAgainstChain } from "@/components/evm-verify";
 import { Card, CardHead, GhostLink, KV, PageHead, Pill, th } from "@/components/ui";
 import { addrUrl, decidingRound, evmConfig, evmConfigured, short, txUrl, type CaseTimeline, type EvmCase } from "@/lib/evm";
 import type { EvmJuror } from "@/lib/evm";
-import { loadCase } from "@/lib/evm-data";
+import { caseCached as loadCase } from "@/lib/evm-cached";
+import { caseStage } from "@/lib/case-stage";
+import { loadCriteriaDoc } from "@/lib/criteria-doc";
 
 export const revalidate = 10;
 const V = ["FAIL", "PASS", "UNSURE"];
@@ -13,7 +16,7 @@ const V = ["FAIL", "PASS", "UNSURE"];
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Assay case #${id} · Ethereum`,
+    title: `Case #${id} · Ethereum`,
     description: `ERC-8183 job judged by three AI jurors on Assay: per-criterion votes, the appeal if any, the settlement on the kernel, and a check you can run against the chain.`,
   };
 }
@@ -122,11 +125,13 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
   const outcome = OUTCOMES.find((o) => o.status === outcomeName);
   const rounds = t.juries.length ? t.juries : ec.jury.length ? [{ round: ec.round, jurors: ec.jury, independent: ec.independent, tx: null }] : [];
   const deciding = decidingRound(ec, t);
+  const stage = caseStage(ec, t, Math.floor(Date.now() / 1000));
+  const doc = await loadCriteriaDoc(ec.criteriaURI, ec.criteriaHash);
 
   return (
     <>
       <PageHead
-        eyebrow={`ERC-8183 job #${ec.jobId} · chain ${evmConfig.chainId}`}
+        eyebrow={`ERC-8183 job #${ec.jobId} · Sepolia · mUSDC`}
         title={`Case #${ec.id}`}
         texture="gridlines"
         aside={
@@ -138,9 +143,31 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      <div className="mb-6">
+        <CaseStepper stage={stage} />
+      </div>
       {/* minmax(0,1fr) + min-w-0: without them the wide vote table sets the grid's min width and the page overflows */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 grid-cols-1 gap-6">
+          <Card>
+            <CardHead
+              title="Result per criterion"
+              note={rounds.length ? `votes of the ${roundName(deciding, t).toLowerCase()}${(t.decided || t.settled) ? ", which decides the case" : ""}` : undefined}
+            />
+            <CriteriaResults ec={ec} t={t} round={deciding} doc={doc} />
+            {(t.decided || t.settled) && (
+              <p className="mt-3 text-sm">
+                {t.decided && (
+                  <a className="underline" href={txUrl(t.decided.tx)} target="_blank" rel="noreferrer">decision tx</a>
+                )}
+                {t.decided && t.settled && " · "}
+                {t.settled && (
+                  <a className="underline" href={txUrl(t.settled.tx)} target="_blank" rel="noreferrer">settlement tx</a>
+                )}
+              </p>
+            )}
+          </Card>
+
           {rounds.length === 0 ? (
             <Card>
               <CardHead title="Jury" />
@@ -157,21 +184,6 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
               </Card>
             ))
           )}
-          {(t.settled || t.decided) && (
-            <p className="text-sm">
-              Majority result per criterion: <span className="font-mono">[{(t.settled?.result.length ? t.settled.result : t.decided?.result ?? []).join(", ")}]</span>
-              {t.decided && (
-                <>
-                  {" · "}<a className="underline" href={txUrl(t.decided.tx)} target="_blank" rel="noreferrer">decision tx</a>
-                </>
-              )}
-              {t.settled && (
-                <>
-                  {" · "}<a className="underline" href={txUrl(t.settled.tx)} target="_blank" rel="noreferrer">settlement tx</a>
-                </>
-              )}
-            </p>
-          )}
 
           <AppealCard ec={ec} t={t} />
 
@@ -186,6 +198,8 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
 
+        <div className="grid h-fit gap-6">
+        <NextBox stage={stage} />
         <Card className="h-fit">
           <CardHead title="Case" />
           <div className="grid gap-2 text-sm">
@@ -204,10 +218,11 @@ export default async function EvmCasePage({ params }: { params: Promise<{ id: st
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
             {ec.criteriaURI.startsWith("http") && <GhostLink href={ec.criteriaURI} external>Criteria blob</GhostLink>}
-            <GhostLink href="/evm">All cases</GhostLink>
-            <GhostLink href="/evm/ledger">Ledger</GhostLink>
+            <GhostLink href={`/evm/ledger?case=${ec.id}`}>Money for this case</GhostLink>
+            <GhostLink href="/evm/cases">All cases</GhostLink>
           </div>
         </Card>
+        </div>
       </div>
     </>
   );

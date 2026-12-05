@@ -69,21 +69,24 @@ Glamsterdam's EIP-8037 state pricing) of overhead per job, so production belongs
 ## Links
 
 - Repo: https://github.com/dharumahendra/assay
-- Live demo: https://assay-near.vercel.app/evm
+- Live demo: https://assay-near.vercel.app (Ethereum landing; the earlier NEAR version is at /near)
 - AssayEvaluator v2 on Sepolia: https://sepolia.etherscan.io/address/0xb0ae811e158BD5548597d56b151efe3f7A06601D
 - Showcase case A (Completed, settled after the appeal window):
   https://sepolia.etherscan.io/tx/0x6cc97ea779b950599443b433211f44b45041b808708ff4b790a483eea4349be2
 - Showcase case B (provider appeals the FAIL; three other jurors uphold; Rejected + refund):
   appeal https://sepolia.etherscan.io/tx/0xeacada38945d7184d19a55f59c9a008f1a02e640f8626439364cac7d5d185855 ·
   final https://sepolia.etherscan.io/tx/0x542140fdf46d7d33678f53e5a42d322cd45e7e8b71388378a52aad1cd13ba5d2
-- Ledger and status: https://assay-near.vercel.app/evm/ledger · https://assay-near.vercel.app/evm/status
+- Cases, jurors, ledger, status: https://assay-near.vercel.app/evm/cases · https://assay-near.vercel.app/evm/jurors ·
+  https://assay-near.vercel.app/evm/ledger · https://assay-near.vercel.app/evm/status
+- For agents (MCP tools, JSON endpoints, live `assayjury.eth` records, how to protect a job): https://assay-near.vercel.app/evm/agents
 - MCP: `claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp`
 - Hard questions, each with evidence: [docs/HARD-QUESTIONS.md](../HARD-QUESTIONS.md)
 - v1 (no appeals, 4 Dec) stays on Sepolia: https://sepolia.etherscan.io/address/0x3c99093c1E57173Fd8DB0874a8440f2BaBA401a9
 - Juror refused when it calls `kernel.complete` itself:
   https://sepolia.etherscan.io/tx/0x0473745aa294ecc561fa45cf34d65db05d17956b4f85564d1a6913629f0eb71a
 - Juror fees → ETH via Uniswap: https://sepolia.etherscan.io/tx/0x4a432806cddbfa88b761ea5aaf1756c41514d93dad02cde8828b9131c6827457
-- Case pages: https://assay-near.vercel.app/evm/1 and https://assay-near.vercel.app/evm/2
+- Case pages (stage bar, result per criterion with the hash-checked criteria text, both juries, appeal, verify against chain):
+  https://assay-near.vercel.app/evm/1 and https://assay-near.vercel.app/evm/2 · money for one case: https://assay-near.vercel.app/evm/ledger?case=2
 - Built during the event: https://github.com/dharumahendra/assay/compare/pre-agenticmarkets...agenticmarkets-submission
 - AI usage: [AI_USAGE.md](../../AI_USAGE.md) · Uniswap feedback: [FEEDBACK.md](../../FEEDBACK.md)
 

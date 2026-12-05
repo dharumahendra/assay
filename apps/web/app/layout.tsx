@@ -7,9 +7,9 @@ import { Nav } from "@/components/nav";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { ScrollThumb } from "@/components/scroll-thumb";
 import { WalletProvider } from "@/components/wallet";
-import { api } from "@/lib/api";
-import { REPO_URL, repoFile, reportIssueUrl } from "@/lib/format";
-import { CONTRACT_ID, explorerAccountUrl } from "@/lib/near";
+import { AGENTS_MD, HARD_QUESTIONS, JUROR_MD, sourcifyUrl } from "@/lib/assay-links";
+import { addrUrl, evmConfig, short } from "@/lib/evm";
+import { REPO_URL, reportIssueUrl } from "@/lib/format";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -19,44 +19,52 @@ const caveat = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-c
 
 export const metadata: Metadata = {
   title: { default: "Assay", template: "%s · Assay" },
-  description: "Trust layer for NEAR's AI Agent Market: checkable acceptance criteria, an AI jury, settlement-based reputation.",
+  description: "Pay AI agents only for work that passes: an AI-jury evaluator for any ERC-8183 job on Ethereum.",
 };
 
 export const dynamic = "force-dynamic";
 
 const FOOTER: [string, [string, string, boolean?][]][] = [
   [
-    "Product",
+    "Ethereum",
     [
-      ["Insights", "/insights"],
-      ["Jobs", "/jobs"],
-      ["Protected Jobs", "/protected"],
-      ["Jury Console", "/jury"],
+      ["Cases", "/evm/cases"],
+      ["Jurors", "/evm/jurors"],
+      ["Ledger", "/evm/ledger"],
+      ["Status", "/evm/status"],
+      ["For agents", "/evm/agents"],
     ],
   ],
   [
     "Verify",
     [
-      ["Contract on explorer", "contract", true],
-      ["Eval report", repoFile("eval/report.md"), true],
-      ["Methodology", "/methodology"],
-      ["Reproduce", "/methodology#reproduce"],
+      ["AssayEvaluator on Etherscan", addrUrl(evmConfig.assay), true],
+      ["Source on Sourcify", sourcifyUrl(evmConfig.chainId, evmConfig.assay), true],
+      ["Hard questions", HARD_QUESTIONS, true],
+      ["Reproduce", AGENTS_MD, true],
     ],
   ],
   [
     "Build",
     [
-      ["Agent API", "/skill.md", true],
+      ["MCP server", "/evm/agents#mcp"],
       ["skill.md", "/skill.md", true],
+      ["Run a juror", JUROR_MD, true],
       ["GitHub repo", REPO_URL, true],
       ["Report an error", reportIssueUrl("Assay: report an error"), true],
     ],
   ],
+  [
+    "Earlier: NEAR",
+    [
+      ["NEAR version", "/near"],
+      ["Protected Jobs", "/protected"],
+      ["Insights", "/insights"],
+      ["Methodology", "/methodology"],
+    ],
+  ],
 ];
-
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const meta = await api.meta().catch(() => null);
-  const contract = meta?.contract_id ?? CONTRACT_ID;
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${interTight.variable} ${mono.variable} ${caveat.variable}`}>
       {/* overflow-x-clip: full-bleed sections use w-screen, which includes the scrollbar width */}
@@ -75,7 +83,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <div className="flex flex-wrap justify-between gap-12">
               <div className="max-w-[26rem]">
                 <AssayLogo size={56} wordClass="text-[3.5rem]" />
-                <p className="mt-4 text-sm text-white/60">Heuristic signals, not accusations. Testnet only. Not financial advice.</p>
+                <p className="mt-4 text-sm text-white/60">Testnet only. Mock USDC. Not audited. Not financial advice.</p>
               </div>
               <div className="flex flex-wrap gap-x-16 gap-y-8">
                 {FOOTER.map(([h, links]) => (
@@ -83,7 +91,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     <p className="eyebrow text-white/50">{h}</p>
                     <ul className="mt-3 space-y-2 text-sm">
                       {links.map(([label, href, ext]) => {
-                        const url = href === "contract" ? explorerAccountUrl(contract) : href;
+                        const url = href;
                         return (
                           <li key={label}>
                             {ext ? (
@@ -105,10 +113,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </div>
             <div className="mt-12 flex flex-wrap justify-between gap-3 border-t border-white/10 pt-5 font-mono text-xs text-white/50">
               <span>
-                {contract}
-                {meta?.algo_version ? ` · algo ${meta.algo_version}` : ""} · built on NEAR · NEAR AI Cloud
+                AssayEvaluator v2 {short(evmConfig.assay)} · Ethereum Sepolia · testnet, mock USDC
               </span>
-              <span>All verifiers operated by one operator in MVP</span>
+              <span>All six jurors run by one operator</span>
             </div>
           </div>
         </footer>

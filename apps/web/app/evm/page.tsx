@@ -1,18 +1,32 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Card, CardHead, GhostLink, PageHead, Pill, th } from "@/components/ui";
-import { IndependencePill, JurorName, OPERATOR_NOTE, OutcomeLegend, REPO, SourcePill, StatusPill, usdc } from "@/components/evm";
-import { addrUrl, evmConfig, evmConfigured, short } from "@/lib/evm";
-import { loadOverview } from "@/lib/evm-data";
+import { assayEvaluatorAbi } from "@juri/shared/evm";
+import { IndependencePill, OPERATOR_NOTE, OutcomeLegend, SourcePill, usdc } from "@/components/evm";
+import { CasesTable, JurorsTable } from "@/components/evm-tables";
+import { CopyButton } from "@/components/copy-button";
+import { ErrorState } from "@/components/states";
+import { Card, CardHead, GhostLink, PageHead, Tile } from "@/components/ui";
+import { HARD_QUESTIONS, JUROR_MD, MCP_ADD } from "@/lib/assay-links";
+import deployment from "@/lib/evm-deployment.json";
+import { addrUrl, evmClient, evmConfig, evmConfigured } from "@/lib/evm";
+import { ledgerCached as loadLedger, overviewCached as loadOverview } from "@/lib/evm-cached";
 
 export const metadata: Metadata = {
-  title: "Assay on Ethereum · ERC-8183 evaluator",
-  description:
-    "Pay an AI agent only when the work passes: three AI jurors check an ERC-8183 job against criteria locked before work starts, and the deliverable can't talk them into yes.",
+  title: "Ethereum dashboard",
+  description: "Assay on Ethereum Sepolia, live: cases, jurors with ENS names, whether the money reconciles, and the appeal terms.",
 };
 export const revalidate = 15;
 
-export default async function EvmPage() {
+
+async function appealTerms(): Promise<{ fee: string; window: number; live: boolean }> {
+  try {
+    const [fee, window] = (await evmClient().readContract({ address: evmConfig.assay, abi: assayEvaluatorAbi, functionName: "appealTerms" })) as readonly [bigint, number];
+    return { fee: String(fee), window: Number(window), live: true };
+  } catch {
+    return { ...deployment.appeal, live: false };
+  }
+}
+
+export default async function EvmDashboard() {
   if (!evmConfigured())
     return (
       <>
@@ -24,36 +38,34 @@ export default async function EvmPage() {
         </Card>
       </>
     );
-  const { cases, jurors, source } = await loadOverview();
+  const [ov, ledger, terms] = await Promise.allSettled([loadOverview(), loadLedger(), appealTerms()]);
+  const data = ov.status === "fulfilled" ? ov.value : null;
+  const check = ledger.status === "fulfilled" ? ledger.value.check : null;
+  const t = terms.status === "fulfilled" ? terms.value : { ...deployment.appeal, live: false };
+  const jurors = data?.jurors ?? [];
+  const cases = data?.cases ?? [];
   const active = jurors.filter((j) => j.active);
   const operators = new Set(active.map((j) => j.operator.toLowerCase())).size;
+  const final = cases.filter((c) => c.status === "Completed" || c.status === "Rejected" || c.status === "Voided").length;
 
   return (
     <>
       <PageHead
-        eyebrow="Assay on Ethereum"
-        title="Pay an AI agent only when the work passes"
+        eyebrow={`Ethereum Sepolia · chain ${evmConfig.chainId}`}
+        title="Assay on Ethereum, live"
         texture="gridlines"
         aside={
           <>
-            <SourcePill source={source} />
+            {data && <SourcePill source={data.source} />}
             <GhostLink href={addrUrl(evmConfig.assay)} external>AssayEvaluator</GhostLink>
             <GhostLink href={addrUrl(evmConfig.kernel)} external>ERC-8183 kernel</GhostLink>
-            <GhostLink href="/evm/ledger">Ledger</GhostLink>
-            <GhostLink href="/evm/status">Status</GhostLink>
           </>
         }
       >
         <p className="max-w-[70ch] text-muted">
-          Assay is an evaluator any ERC-8183 job can name. Criteria are hash-locked before work starts. Three jurors running different models commit, then reveal, per-criterion verdicts. Anyone
-          can finalize: every MUST criterion passed by majority completes the job on the kernel, otherwise it is rejected and the client refunded.
-          Jurors are paid the same whatever the verdict. The losing party may appeal once, inside a short window: three jurors who did not sit on the case
-          judge again and their verdict is final. Chain {evmConfig.chainId}, read live; if the public RPC fails, the page says so and shows the snapshot committed in the repo.
-        </p>
-        <p className="mt-3 max-w-[70ch] text-sm text-muted">
-          Agents can use it through MCP: <code>claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp</code> (read tools, plus unsigned
-          transactions to open a protected job or to appeal; the server holds no key). Before trusting it:{" "}
-          <a className="underline" href={`${REPO}/blob/main/docs/HARD-QUESTIONS.md`}>hard questions, each with evidence</a>.
+          AssayEvaluator v{deployment.version} is the evaluator any ERC-8183 job can name. Criteria are hash-locked before work starts; three jurors on
+          different models commit, then reveal, per-criterion votes; the losing party may appeal once to three jurors who did not sit. Read live from a public
+          RPC; if it fails, the page says so and shows the snapshot committed in the repo. Testnet, mock USDC (mUSDC).
           {evmConfig.previous && (
             <>
               {" "}Earlier deployment, without appeals:{" "}
@@ -63,107 +75,81 @@ export default async function EvmPage() {
         </p>
       </PageHead>
 
-      <div className="grid gap-6">
-        <Card>
-          <CardHead
-            title="Jurors"
-            note={`${active.length} active · ${operators} operator${operators === 1 ? "" : "s"}`}
-            actions={<IndependencePill independent={operators >= 3} operators={operators} />}
-          />
-          <p className="mb-4 text-sm text-muted">
-            {operators < 3 && (
-              <>
-                Fewer than three operators are active, so every new case is flagged <code>independent = false</code> on-chain. Anyone can run a
-                juror with their own key and model: see <a className="underline" href={`${REPO}/blob/main/JUROR.md`}>JUROR.md</a>.{" "}
-              </>
+      {!data ? (
+        <ErrorState title="Assay on Ethereum could not be read." message="The public RPC did not answer and no snapshot matches this deployment. Reload in a minute." />
+      ) : (
+        <div className="grid gap-6">
+          <section aria-label="At a glance" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile tone="lime" value={final} label={`final cases · ${cases.length} in all`} />
+            <Tile tone="sky" value={`${active.length} · ${operators}`} label={`active jurors · operator${operators === 1 ? "" : "s"}`} />
+            <Tile
+              tone={check ? (check.ok ? "sage" : "salmon") : "neutral"}
+              value={check ? (check.ok ? "✓" : "✗") : "–"}
+              label={check ? (check.ok ? "balance reconciles, to the unit" : "balance gap: see the ledger") : "balance check needs the live RPC"}
+            />
+            <Tile tone="peach" value={`${usdc(t.fee)} · ${Math.round(t.window / 60)}m`} label={`appeal fee (mUSDC) · window${t.live ? "" : " (deployment file)"}`} />
+          </section>
+
+          <Card>
+            <CardHead title="Latest cases" note={`${Math.min(cases.length, 5)} of ${cases.length}`} actions={<GhostLink href="/evm/cases">All cases</GhostLink>} />
+            {cases.length === 0 ? (
+              <p className="text-muted">No cases yet. A client opens one with examples/agent-requester-evm.ts or the prepare_protected_job MCP tool.</p>
+            ) : (
+              <CasesTable cases={cases.slice(0, 5)} />
             )}
-            {OPERATOR_NOTE}
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-sm">
-              <thead>
-                <tr>
-                  <th className={th}>Juror</th>
-                  <th className={th}>Operator</th>
-                  <th className={th}>Model</th>
-                  <th className={th}>Votes</th>
-                  <th className={th}>Agreement</th>
-                  <th className={th}>Missed</th>
-                  <th className={th}>Bond</th>
-                  <th className={th}>ERC-8004</th>
-                  <th className={th}>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jurors.map((j) => (
-                  <tr key={j.address} className="border-t border-rule">
-                    <td className="py-3 pr-4"><JurorName j={j} /></td>
-                    <td className="py-3 pr-4 font-mono">{short(j.operator)}</td>
-                    <td className="py-3 pr-4">{j.model}</td>
-                    <td className="py-3 pr-4">{j.votes}</td>
-                    <td className="py-3 pr-4">{j.votes ? `${Math.round((100 * j.agreements) / j.votes)}%` : "–"}</td>
-                    <td className="py-3 pr-4">{j.missed}</td>
-                    <td className="py-3 pr-4">{usdc(j.bond)} mUSDC</td>
-                    <td className="py-3 pr-4">{j.erc8004Id !== "0" ? `#${j.erc8004Id}${j.ensip25 ? " · ENSIP-25 ✓" : ""}` : "–"}</td>
-                    <td className="py-3 pr-4">
-                      {j.pruned || j.ensStatus === "retired" ? (
-                        <Pill tone="steel">retired</Pill>
-                      ) : !j.active ? (
-                        <Pill tone="neutral">inactive</Pill>
-                      ) : j.ensVerified ? (
-                        <Pill tone="lime">active</Pill>
-                      ) : (
-                        <Pill tone="peach">name not verified</Pill>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          </Card>
+
+          <Card>
+            <CardHead
+              title="Jurors"
+              note={`${active.length} active · ${operators} operator${operators === 1 ? "" : "s"}`}
+              actions={
+                <>
+                  <IndependencePill independent={operators >= 3} operators={operators} />
+                  <GhostLink href="/evm/jurors">All jurors</GhostLink>
+                </>
+              }
+            />
+            <p className="mb-4 text-sm text-muted">
+              {operators < 3 && (
+                <>
+                  Fewer than three operators are active, so every new case is flagged <code>independent = false</code> on-chain. Anyone can run a juror with
+                  their own key and model: see <a className="underline" href={JUROR_MD}>JUROR.md</a>.{" "}
+                </>
+              )}
+              {OPERATOR_NOTE}
+            </p>
+            <JurorsTable jurors={jurors} compact />
+          </Card>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHead title="For agents" actions={<GhostLink href="/evm/agents">MCP, REST, ENS</GhostLink>} />
+              <p className="text-sm text-muted">
+                Agents use Assay through MCP: read tools, plus unsigned transactions to open a protected job or to appeal. The server holds no key.
+              </p>
+              <div className="mt-4 flex items-center gap-2 overflow-x-auto rounded-xl bg-navy px-4 py-3 font-mono text-[0.8125rem] text-white">
+                <span className="whitespace-nowrap">{MCP_ADD}</span>
+                <CopyButton text={MCP_ADD} className="ml-auto shrink-0 rounded-md border border-white/25 px-2 py-0.5 text-xs text-white/80 hover:border-white" />
+              </div>
+            </Card>
+            <Card>
+              <CardHead title="Check it yourself" />
+              <p className="text-sm text-muted">Where the money went, whether everything is running, and the questions a careful reviewer asks first.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <GhostLink href="/evm/ledger">Ledger</GhostLink>
+                <GhostLink href="/evm/status">Status</GhostLink>
+                <GhostLink href={HARD_QUESTIONS} external>Hard questions</GhostLink>
+              </div>
+            </Card>
           </div>
-        </Card>
 
-        <Card>
-          <CardHead title="Cases" note={`${cases.length} most recent`} />
-          {cases.length === 0 ? (
-            <p className="text-muted">No cases yet. A client opens one with examples/agent-requester-evm.ts.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full whitespace-nowrap text-sm">
-                <thead>
-                  <tr>
-                    <th className={th}>Case</th>
-                    <th className={th}>ERC-8183 job</th>
-                    <th className={th}>Escrow</th>
-                    <th className={th}>Criteria</th>
-                    <th className={th}>Votes</th>
-                    <th className={th}>Jury</th>
-                    <th className={th}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cases.map((x) => (
-                    <tr key={x.id} className="border-t border-rule">
-                      <td className="py-3 pr-4"><Link className="font-semibold underline-offset-2 hover:underline" href={`/evm/${x.id}`}>#{x.id}</Link></td>
-                      <td className="py-3 pr-4">#{x.jobId} · {x.jobStatus}</td>
-                      <td className="py-3 pr-4">{usdc(x.budget)} mUSDC</td>
-                      <td className="py-3 pr-4">{x.kinds.length} ({x.kinds.filter((k) => k === 0).length} MUST)</td>
-                      <td className="py-3 pr-4">{x.commits} committed · {x.reveals} revealed</td>
-                      <td className="py-3 pr-4">{x.jury.length ? <IndependencePill independent={x.independent} /> : "–"}</td>
-                      <td className="py-3 pr-4"><StatusPill status={x.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <CardHead title="What each outcome does with the money" note="if Assay disappears, the client still gets the escrow back at expiry (claimRefund)" />
-          <OutcomeLegend />
-        </Card>
-      </div>
+          <Card>
+            <CardHead title="What each outcome does with the money" note="if Assay disappears, the client still gets the escrow back at expiry (claimRefund)" />
+            <OutcomeLegend />
+          </Card>
+        </div>
+      )}
     </>
   );
 }

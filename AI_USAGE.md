@@ -26,6 +26,7 @@ run and tested locally in the same session:
 | API and examples | `services/api/src/skill.ts` (Ethereum section) and test, `examples/agent-requester-evm.ts` |
 | Web | `apps/web/app/evm/*`, `app/api/evm/*`, `components/evm.tsx`, `components/evm-verify.tsx`, `lib/evm.ts`, `lib/evm-data.ts`, `scripts/evm-snapshot.ts` (and the `lib/evm-snapshot.json` it writes) |
 | v2 (day 3): appeal, MCP, ledger, status | `AssayEvaluator.sol` appeal/settle, `AssayErc8004.sol`, `test/Appeal.t.sol`, the appeal actions in `test/Invariant.t.sol`; `apps/web/lib/{mcp,ledger,status}.ts` with tests, `app/api/mcp`, `app/evm/{ledger,status}`, `app/api/evm/status`, the appeal parts of the case page; `docs/HARD-QUESTIONS.md`; `docs/agentic-markets/{PRD-v2,PLAN-v2}.md` drafted from the author's request to adopt the ideas of emer-eth/assay without its code |
+| Ethereum-first web (day 4) | `docs/agentic-markets/{PRD-UI,WORKFLOW-UI}.md`; `apps/web/app/page.tsx` (new Ethereum landing; the NEAR landing moved to `app/near/page.tsx`), `app/evm/{cases,jurors,agents}`, the `/evm` dashboard, the case page's stage bar, "What happens next" and result per criterion, the ledger's `?case=` filter, `components/{nav,evm-case,evm-tables}.tsx`, `lib/{case-stage,criteria-doc,evm-cached,assay-links}.ts` (with `case-stage.test.ts`), the footer in `app/layout.tsx` |
 | CI and docs | `.github/workflows/ci.yml` (evm job), README (Ethereum part, including "What's real", "Refusals", "Integrate", "Why Ethereum" and the gas measurement), `docs/agentic-markets/{RUNBOOK,SUBMISSION,VIDEO,VIDEO-SCRIPT}.md`, `FEEDBACK.md` (draft for the author to confirm), this file's structure |
 
 Reused from the NEAR version (built Nov 2026, before the event, also with AI assistance as its README says): the judge
@@ -70,6 +71,9 @@ flows on a Sepolia fork. Commits were kept small (one per step) so each can be r
   and, at the author's request, an English narration script
   ([VIDEO-SCRIPT.md](docs/agentic-markets/VIDEO-SCRIPT.md)). The author records the video and narrates it in their own
   voice (no TTS or AI voice), and fills in and submits the forms.
+- **Web UI for Ethereum (5 Dec 2026).** The author asked for a UI spec focused on Ethereum, then decided that `/`
+  becomes the Ethereum landing, `/evm` stays as a dashboard, the visual design stays the same with only the content
+  changed, and that the work is pushed once verified. The AI wrote the spec and the code and checked every page.
 - **Pushes.** Each push and the `agenticmarkets-submission` tag happened after the author's explicit go-ahead.
 Planning artefacts: [docs/agentic-markets/PLAN.md](docs/agentic-markets/PLAN.md), [PLAN-v2.md](docs/agentic-markets/PLAN-v2.md), [PRD-v2.md](docs/agentic-markets/PRD-v2.md), the specs in `docs/0*.md`, and the
 daily log in [docs/devlog.md](docs/devlog.md).

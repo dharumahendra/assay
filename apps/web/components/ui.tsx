@@ -43,7 +43,7 @@ export function PageHead({
 }
 
 export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-[1.75rem] bg-surface p-5 shadow-[0_10px_30px_-20px_rgb(13_15_20/0.35)] sm:p-8 ${className}`}>{children}</section>;
+  return <section className={`min-w-0 rounded-[1.75rem] bg-surface p-5 shadow-[0_10px_30px_-20px_rgb(13_15_20/0.35)] sm:p-8 ${className}`}>{children}</section>;
 }
 
 /** Card heading: display title, optional muted note and right-hand actions. */
@@ -158,7 +158,7 @@ export function KV({ k, v, mono }: { k: ReactNode; v: ReactNode; mono?: boolean 
 /** Big number tile (account record, jury stats, market history). */
 export function Tile({ value, label, tone = "neutral", className = "" }: { value: ReactNode; label: ReactNode; tone?: Tone; className?: string }) {
   return (
-    <div className={`rounded-2xl p-4 sm:p-5 ${TONE[tone]} ${className}`}>
+    <div className={`min-w-0 rounded-2xl p-4 sm:p-5 ${TONE[tone]} ${className}`}>
       <p className="display text-[2rem] leading-none sm:text-[2.4rem]">{value}</p>
       <p className="mt-2 text-sm opacity-75">{label}</p>
     </div>

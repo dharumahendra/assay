@@ -9,11 +9,11 @@ but under **one operator** (see [What's real](#whats-real-and-what-isnt)); outsi
 [![CI](https://github.com/dharumahendra/assay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dharumahendra/assay/actions/workflows/ci.yml)
 · MIT · Ethereum Sepolia + NEAR testnet · ETHGlobal Agentic Markets (Dec 2026), Continuity track
 
-**Live demo:** https://assay-near.vercel.app/evm · **AssayEvaluator v2 (Sepolia):**
+**Live demo:** https://assay-near.vercel.app · **AssayEvaluator v2 (Sepolia):**
 [`0xb0ae…601D`](https://sepolia.etherscan.io/address/0xb0ae811e158BD5548597d56b151efe3f7A06601D) ·
 **Jurors:** `v1`–`v6.assayjury.eth` (ENSv2, Sepolia) · **Agent guide:** https://assay-near.vercel.app/skill.md ·
 **MCP:** `claude mcp add --transport http assay https://assay-near.vercel.app/api/mcp` ·
-**Ledger / status:** [`/evm/ledger`](https://assay-near.vercel.app/evm/ledger) · [`/evm/status`](https://assay-near.vercel.app/evm/status) ·
+**Pages:** [cases](https://assay-near.vercel.app/evm/cases) · [jurors](https://assay-near.vercel.app/evm/jurors) · [ledger](https://assay-near.vercel.app/evm/ledger) · [status](https://assay-near.vercel.app/evm/status) · [for agents](https://assay-near.vercel.app/evm/agents) · [dashboard](https://assay-near.vercel.app/evm) ·
 **Hard questions:** [docs/HARD-QUESTIONS.md](docs/HARD-QUESTIONS.md)
 
 An ERC-8183 job escrows payment and names one `evaluator` address that decides `complete` (pay the provider) or

@@ -189,4 +189,24 @@ Naskah video ([VIDEO-SCRIPT.md](VIDEO-SCRIPT.md)) dan shot list ([VIDEO.md](VIDE
 supaya URL dan urutan scene cocok dengan UI baru. Pemilik membacakan narasinya sendiri. Rekam layar dan editing
 dikerjakan AI setelah UI di-deploy.
 
-(Selanjutnya diisi saat eksekusi: deviasi dari PRD-UI beserta alasannya, commit hash, hasil verifikasi.)
+**Eksekusi (5 Des 2026):**
+- Langkah 1–2 di-commit terpisah (`5219d32` caseStage, `4aa6546` navbar). Langkah 3–12 masuk satu commit UI.
+- **Deviasi dari PRD-UI:**
+  - Tabel cases tidak punya kolom "Updated". Waktu per case tidak ada di data overview, dan membaca block time per case
+    menambah banyak panggilan RPC.
+  - Teks kriteria (U4d) diambil dari criteriaURI (https), lalu blob store API, lalu file kriteria di repo yang hash-nya
+    diketahui. Teks hanya ditampilkan kalau sha256-nya sama dengan hash on-chain. Dua case showcase terdaftar dengan
+    URI localhost, jadi teksnya datang dari `eval/cases/j1-economics-V1/criteria.json` (hash cocok), dan halaman
+    menyebut sumbernya.
+  - Bacaan chain untuk landing, dashboard, cases, jurors, case, dan ledger memakai `unstable_cache` 15–30 detik
+    (`lib/evm-cached.ts`). Layout `force-dynamic` membuat setiap kunjungan membaca RPC lagi (landing 4–14 detik).
+    Error tidak di-cache. "Verify against chain" tetap membaca langsung dari browser.
+  - `Card` dan `Tile` di `components/ui.tsx` diberi `min-w-0`, supaya tabel lebar tidak melebarkan grid di 390 px. Ini
+    juga berlaku untuk halaman NEAR, dan visualnya tidak berubah.
+- **Verifikasi lokal (`next start`):**
+  - typecheck bersih, 33 tes web lulus, build lulus;
+  - semua route di §4 menjawab 200, termasuk `/near` dan route NEAR;
+  - MCP `tools/list` mengembalikan 6 tool;
+  - tidak ada overflow horizontal di 390 px untuk route ETH, `/near`, `/protected`, dan `/insights`.
+- **Catatan:** `/evm/abc` dan `/evm/999999` menampilkan halaman "not found" dengan status HTTP 200. Penyebabnya streaming
+  dari `app/loading.tsx`. Ini sudah begitu di production sebelum perubahan ini.
