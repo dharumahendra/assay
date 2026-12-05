@@ -1,8 +1,8 @@
 {
   "chainId": 11155111,
   "assay": "0xb0ae811e158BD5548597d56b151efe3f7A06601D",
-  "block": 12271285,
-  "takenAt": "2026-12-04T19:06:43.377Z",
+  "block": 12274339,
+  "takenAt": "2026-12-05T06:27:18.674Z",
   "cases": [
     {
       "id": 2,
@@ -109,7 +109,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0x9A4ea3a213a411826F76f95e907E6820b50E55f7",
@@ -128,7 +128,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "50%"
     },
     {
       "address": "0x5D66011D2521D783b0943ae281547708D7DF6931",
@@ -147,7 +147,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0x18ca1B42666865Db77bCbCC52A0772543111d6A1",
@@ -166,7 +166,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0x8D9BE4b725d7aD36c89bB692680bDf935A5decA5",
@@ -185,7 +185,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     },
     {
       "address": "0xad7B74286d185aDA4F7fB000ca4e4d2893480111",
@@ -204,7 +204,7 @@
       "ensVerified": true,
       "ensip25": true,
       "ensStatus": "active",
-      "ensAgreement": "n/a"
+      "ensAgreement": "100%"
     }
   ],
   "timelines": {

@@ -69,11 +69,15 @@ export async function loadCase(id: number): Promise<{ ec: EvmCase; t: CaseTimeli
   }
 }
 
-/** Ledger and reconciliation (PRD-v2 F3). Live only: a balance check against a stale snapshot would prove nothing. */
+/**
+ * Ledger and reconciliation (PRD-v2 F3). Live only: a balance check against a stale snapshot would prove nothing.
+ * Every value is JSON-safe (balance as a decimal string): unstable_cache serializes the result, and a bigint makes it
+ * throw and take the server process down with it.
+ */
 export async function loadLedger() {
   const c = evmClient();
   return live(async () => {
     const [{ entries, balance }, cases, jurors] = await Promise.all([readLedger(c), listCases(c, 1000), readJurors(c)]);
-    return { entries, balance, cases, jurors, check: reconcile(entries, cases, jurors, balance) };
+    return { entries, balance: String(balance), cases, jurors, check: reconcile(entries, cases, jurors, balance) };
   });
 }

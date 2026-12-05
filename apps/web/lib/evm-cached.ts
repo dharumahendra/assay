@@ -7,6 +7,7 @@
 import { unstable_cache } from "next/cache";
 import { loadCase, loadLedger, loadOverview } from "./evm-data";
 
-export const overviewCached = unstable_cache(loadOverview, ["evm-overview-v2"], { revalidate: 30 });
-export const caseCached = unstable_cache(loadCase, ["evm-case-v2"], { revalidate: 15 });
-export const ledgerCached = unstable_cache(loadLedger, ["evm-ledger-v2"], { revalidate: 30 });
+// v3: new keys so entries filled while the ledger result still held a bigint are not served again
+export const overviewCached = unstable_cache(loadOverview, ["evm-overview-v3"], { revalidate: 30 });
+export const caseCached = unstable_cache(loadCase, ["evm-case-v3"], { revalidate: 15 });
+export const ledgerCached = unstable_cache(loadLedger, ["evm-ledger-v3"], { revalidate: 30 });
