@@ -177,4 +177,16 @@ tool.
 
 ## 6. Catatan keputusan
 
-(diisi saat eksekusi: jawaban D1–D4, deviasi dari PRD-UI beserta alasannya, commit hash, hasil verifikasi)
+**Jawaban pemilik (5 Des 2026):**
+- **D1 ya:** `/` menjadi landing Ethereum, dan landing NEAR pindah ke `/near`.
+- **D2 ya:** `/evm` tetap ada sebagai dashboard.
+- **D3 nanti:** tag diputuskan di akhir, setelah UI selesai dan seluruh pengujian end-to-end hijau. Sampai saat itu
+  jangan sentuh tag.
+- **D4:** push langsung setelah perubahan UI selesai dan terverifikasi (§4). Ini izin dari pemilik. Tetap tanpa
+  force-push.
+
+Naskah video ([VIDEO-SCRIPT.md](VIDEO-SCRIPT.md)) dan shot list ([VIDEO.md](VIDEO.md)) disesuaikan di langkah 12
+supaya URL dan urutan scene cocok dengan UI baru. Pemilik membacakan narasinya sendiri. Rekam layar dan editing
+dikerjakan AI setelah UI di-deploy.
+
+(Selanjutnya diisi saat eksekusi: deviasi dari PRD-UI beserta alasannya, commit hash, hasil verifikasi.)
