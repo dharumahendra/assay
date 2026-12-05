@@ -34,38 +34,63 @@ async function live<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function loadOverview(): Promise<{ cases: EvmCase[]; jurors: EvmJuror[]; source: Source }> {
+type Overview = { cases: EvmCase[]; jurors: EvmJuror[]; source: Source };
+type CaseView = { ec: EvmCase; t: CaseTimeline; jurors: EvmJuror[]; source: Source };
+
+/**
+ * Live reads only; they throw when the RPC fails. The cached loaders (evm-cached.ts) cache these and fall back outside
+ * the cache, so one failed read shows the snapshot for that request only instead of for the whole cache period.
+ */
+export async function liveOverview(): Promise<Overview> {
+  const c = evmClient();
+  const [cases, jurors] = await live(() => Promise.all([listCases(c), readJurors(c)]));
+  return { cases, jurors, source: { kind: "live" } };
+}
+
+/** null: no such case. */
+export async function liveCase(id: number): Promise<CaseView | null> {
+  const c = evmClient();
+  return live(async () => {
+    const ec = await readCase(c, id);
+    if (!ec) return null;
+    const t = await readTimeline(c, ec);
+    // every juror who sat in any round (first jury, restart, appeal)
+    const seated = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))] as Address[];
+    const jurors = await Promise.all(seated.map((a) => readJuror(c, a)));
+    return { ec, t, jurors, source: { kind: "live" } as Source };
+  });
+}
+
+/** The snapshot's view, or rethrows the live error when the snapshot cannot stand in. */
+export function snapshotOverview(e: unknown): Overview {
+  if (!snapshotUsable()) throw e;
+  return { cases: snapshot.cases, jurors: snapshot.jurors, source: snapSource() };
+}
+
+export function snapshotCase(id: number, e: unknown): CaseView {
+  const ec = snapshotUsable() ? snapshot.cases.find((x) => x.id === id) : undefined;
+  const t = snapshot.timelines[String(id)];
+  if (!ec || !t) throw e;
+  const jurors = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))]
+    .map((a) => snapshot.jurors.find((j) => j.address.toLowerCase() === a.toLowerCase()))
+    .filter((j): j is EvmJuror => !!j);
+  return { ec, t, jurors, source: snapSource() };
+}
+
+export async function loadOverview(): Promise<Overview> {
   try {
-    const c = evmClient();
-    const [cases, jurors] = await live(() => Promise.all([listCases(c), readJurors(c)]));
-    return { cases, jurors, source: { kind: "live" } };
+    return await liveOverview();
   } catch (e) {
-    if (!snapshotUsable()) throw e;
-    return { cases: snapshot.cases, jurors: snapshot.jurors, source: snapSource() };
+    return snapshotOverview(e);
   }
 }
 
 /** null: no such case (live), or not in the snapshot when live failed. */
-export async function loadCase(id: number): Promise<{ ec: EvmCase; t: CaseTimeline; jurors: EvmJuror[]; source: Source } | null> {
+export async function loadCase(id: number): Promise<CaseView | null> {
   try {
-    const c = evmClient();
-    return await live(async () => {
-      const ec = await readCase(c, id);
-      if (!ec) return null;
-      const t = await readTimeline(c, ec);
-      // every juror who sat in any round (first jury, restart, appeal)
-      const seated = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))] as Address[];
-      const jurors = await Promise.all(seated.map((a) => readJuror(c, a)));
-      return { ec, t, jurors, source: { kind: "live" } as Source };
-    });
+    return await liveCase(id);
   } catch (e) {
-    const ec = snapshotUsable() ? snapshot.cases.find((x) => x.id === id) : undefined;
-    const t = snapshot.timelines[String(id)];
-    if (!ec || !t) throw e;
-    const jurors = [...new Set([...t.juries.flatMap((j) => j.jurors), ...ec.jury].map((a) => a.toLowerCase()))]
-      .map((a) => snapshot.jurors.find((j) => j.address.toLowerCase() === a.toLowerCase()))
-      .filter((j): j is EvmJuror => !!j);
-    return { ec, t, jurors, source: snapSource() };
+    return snapshotCase(id, e);
   }
 }
 

@@ -66,7 +66,9 @@ const FOOTER: [string, [string, string, boolean?][]][] = [
 ];
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} ${mono.variable} ${caveat.variable}`}>
+    // overflow-x-clip on <html> too: cards waiting for their reveal animation are transformed (3D tilt, scale) and
+    // their painted box could still widen the page by up to ~70 px at 1280 px; the clip on <body> alone did not stop it.
+    <html lang="en" className={`overflow-x-clip ${inter.variable} ${interTight.variable} ${mono.variable} ${caveat.variable}`}>
       {/* overflow-x-clip: full-bleed sections use w-screen, which includes the scrollbar width */}
       <body className="flex min-h-screen flex-col overflow-x-clip">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-surface focus:p-2">

@@ -7,9 +7,10 @@ import type { CaseTimeline, EvmCase } from "@/lib/evm";
 
 export function CaseStepper({ stage }: { stage: Stage }) {
   return (
-    <ol aria-label="Case stages" className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-[1.75rem] bg-surface px-5 py-5 shadow-[0_10px_30px_-20px_rgb(13_15_20/0.35)] sm:grid-cols-4 sm:px-8 lg:flex lg:items-center lg:gap-0">
+    // One row only from 2xl: up to eight steps with their notes do not fit in a row on a 1280 px screen.
+    <ol aria-label="Case stages" className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-[1.75rem] bg-surface px-5 py-5 shadow-[0_10px_30px_-20px_rgb(13_15_20/0.35)] sm:grid-cols-4 sm:px-8 2xl:flex 2xl:items-center 2xl:gap-0">
       {stage.steps.map((s, i) => (
-        <li key={s.key} aria-current={s.state === "active" ? "step" : undefined} className="flex min-w-0 items-center gap-3 lg:flex-1">
+        <li key={s.key} aria-current={s.state === "active" ? "step" : undefined} className="flex min-w-0 items-center gap-3 2xl:flex-1">
           <span
             className={`grid size-9 shrink-0 place-items-center rounded-full ${
               s.state === "done" ? "bg-lime text-ink" : s.state === "active" ? "bg-act text-white shadow-[0_0_0_4px_rgb(29_59_255/0.18)]" : "border border-ink/20 text-faint"
@@ -19,9 +20,9 @@ export function CaseStepper({ stage }: { stage: Stage }) {
           </span>
           <span className="min-w-0">
             <span className={`block text-[0.8125rem] font-semibold leading-tight ${s.state === "todo" ? "text-muted" : "text-ink"}`}>{s.label}</span>
-            <span className="block truncate font-mono text-[0.6875rem] text-faint">{s.sub}</span>
+            <span className="block font-mono text-[0.6875rem] leading-snug text-faint [overflow-wrap:anywhere]">{s.sub}</span>
           </span>
-          {i < stage.steps.length - 1 && <span aria-hidden="true" className="mx-2 hidden h-px w-3 shrink-0 bg-ink/15 lg:block" />}
+          {i < stage.steps.length - 1 && <span aria-hidden="true" className="mx-2 hidden h-px w-3 shrink-0 bg-ink/15 2xl:block" />}
         </li>
       ))}
     </ol>

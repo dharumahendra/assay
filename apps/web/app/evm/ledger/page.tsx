@@ -22,7 +22,12 @@ const TONE: Record<LedgerKind, "lime" | "salmon" | "sky" | "peach" | "steel" | "
   "escrow paid": "lime",
   "escrow refunded": "steel",
 };
-const ORDER: LedgerKind[] = ["escrow funded", "escrow paid", "escrow refunded", "jury fee paid", "appeal fee paid", "fee earned", "fee withdrawn", "bond slashed"];
+/** 6-decimal base units → "62.999997", exact (no rounding, no float). */
+const exact = (raw: string) => {
+  const s = BigInt(raw).toString().padStart(7, "0");
+  return `${Number(s.slice(0, -6)).toLocaleString("en-US")}.${s.slice(-6)}`;
+};
+const ORDER: LedgerKind[] =["escrow funded", "escrow paid", "escrow refunded", "jury fee paid", "appeal fee paid", "fee earned", "fee withdrawn", "bond slashed"];
 
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<{ case?: string }> }) {
   if (!evmConfigured()) return <PageHead eyebrow="Assay on Ethereum" title="Ledger" texture="gridlines" />;
@@ -67,17 +72,18 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardHead title="Does the evaluator hold exactly what it owes?" note={caseId ? "live · for the whole contract, all cases" : "live"} />
             <div className="grid gap-2 text-sm sm:max-w-xl">
-              <KV k="Juror bonds" v={`${usdc(data.check.bonds)} mUSDC`} />
-              <KV k="+ fees earned, not yet withdrawn" v={`${usdc(data.check.feesOwed)} mUSDC`} />
-              <KV k="+ fees held by open cases" v={`${usdc(data.check.heldByOpenCases)} mUSDC`} />
-              <KV k="= expected" v={<span className="font-mono">{data.check.expected}</span>} />
+              {/* all six decimals, so the lines visibly add up (a 1 mUSDC fee split three ways leaves 0.000001 behind) */}
+              <KV k="Juror bonds" v={<span className="font-mono">{exact(data.check.bonds)} mUSDC</span>} />
+              <KV k="+ fees earned, not yet withdrawn" v={<span className="font-mono">{exact(data.check.feesOwed)} mUSDC</span>} />
+              <KV k="+ fees held by open cases" v={<span className="font-mono">{exact(data.check.heldByOpenCases)} mUSDC</span>} />
+              <KV k="= expected" v={<span className="font-mono">{exact(data.check.expected)} mUSDC</span>} />
               <KV
                 k={<a className="underline" href={addrUrl(evmConfig.assay)} target="_blank" rel="noreferrer">AssayEvaluator balance</a>}
-                v={<span className="font-mono">{data.check.balance}</span>}
+                v={<span className="font-mono">{exact(data.check.balance)} mUSDC</span>}
               />
             </div>
             <p className={`mt-4 text-sm font-semibold ${data.check.ok ? "text-act" : "text-salmon"}`}>
-              {data.check.ok ? "✓ Equal to the unit (amounts in 6-decimal base units)." : "✗ Not equal: something is owed that is not held, or held that is not owed."}
+              {data.check.ok ? "✓ Equal to the unit (all six decimals)." : "✗ Not equal: something is owed that is not held, or held that is not owed."}
             </p>
           </Card>
 

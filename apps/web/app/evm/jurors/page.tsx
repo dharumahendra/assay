@@ -93,7 +93,7 @@ export default async function JurorsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-mono text-[0.9375rem] font-semibold">{j.ens ?? short(j.address)}</p>
-                      <p className="mt-0.5 truncate text-sm text-muted">{j.model}</p>
+                      <p className="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{j.model}</p>
                     </div>
                     <JurorStatePill j={j} />
                   </div>

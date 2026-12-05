@@ -405,8 +405,8 @@ function FlowStepper({ stage }: { stage: Stage }) {
             )}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[0.875rem] font-semibold text-white">{s.title}</span>
-            <span className="block truncate font-mono text-[0.6875rem] text-white/50">{s.sub}</span>
+            <span className="block text-[0.875rem] font-semibold leading-tight text-white">{s.title}</span>
+            <span className="block font-mono text-[0.6875rem] leading-snug text-white/50">{s.sub}</span>
           </span>
           {i < steps.length - 1 && <span aria-hidden="true" className="mx-3 hidden h-px min-w-4 flex-1 bg-white/20 md:block" />}
         </li>
@@ -445,17 +445,17 @@ function EscrowPanel({ ec, t }: { ec: EvmCase; t: CaseTimeline }) {
       <dl className="num mt-5 space-y-2.5 border-t border-white/10 pt-4 text-[0.8125rem]">
         <div className="flex justify-between gap-3">
           <dt className="text-white/60">Jury fee (verdict-neutral)</dt>
-          <dd className="font-mono text-white">{usdc(ec.juryFee)}</dd>
+          <dd className="font-mono text-white">{usdc(ec.juryFee)} mUSDC</dd>
         </div>
         {t.appealed && (
           <div className="flex justify-between gap-3">
             <dt className="text-white/60">Appeal fee</dt>
-            <dd className="font-mono text-white">{usdc(t.appealed.fee)}</dd>
+            <dd className="font-mono text-white">{usdc(t.appealed.fee)} mUSDC</dd>
           </div>
         )}
         <div className="flex justify-between gap-3">
           <dt className="text-white/60">Assay holds of the escrow</dt>
-          <dd className="font-mono font-semibold text-lime">0.00</dd>
+          <dd className="font-mono font-semibold text-lime">0.00 mUSDC</dd>
         </div>
       </dl>
       <p className="mt-4 flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-[0.6875rem] text-white/60">
